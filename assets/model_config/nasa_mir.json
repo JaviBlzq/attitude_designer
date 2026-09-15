@@ -1,0 +1,6 @@
+{
+  "name": "NASA Mir",
+  "source": "https://nasa3d.arc.nasa.gov/detail/mir",
+  "body_to_model_alignment_ypr_deg": [0.0, 0.0, 0.0],
+  "notes": "Neutral display alignment; Mir does not define this application's spacecraft body axes."
+}

@@ -1,0 +1,50 @@
+{
+  "workflow_1_basic": {
+    "mode": "Basic Analysis · Análisis Básico",
+    "solution_state": "current",
+    "angle_and_rate_tabs_visible": [
+      true,
+      true
+    ],
+    "advanced_adcs_hidden": true,
+    "export_enabled": true,
+    "three_d_playback_available": true
+  },
+  "workflow_2_timeline": {
+    "solution_state": "current",
+    "engine_errors": false,
+    "hold_angle_span_deg": 0.0,
+    "boundary_jump_deg": 0.0,
+    "resumes_after_hold": true,
+    "timeline_blocks": 3
+  },
+  "workflow_3_shared_model": {
+    "mass_kg": 275.0,
+    "bus_x_m": 1.85,
+    "solar_array_thickness_m": 0.065,
+    "payload_enabled": true,
+    "summary_mass_visible": true,
+    "advanced_workspace_hidden": true
+  },
+  "workflow_4_invalid_recovery": {
+    "invalid_state": "error",
+    "banner": "Results out of date — fix inputs to recalculate. could not convert string to float: 'invalid' Previous curves are shown dimmed.",
+    "exports_while_invalid": [
+      false,
+      false
+    ],
+    "recovered_state": "current",
+    "export_after_recovery": true
+  },
+  "workflow_5_help": {
+    "SC02": "Minimum commanded scan angle [deg]. It must be lower than the maximum.",
+    "SC08": "Scan speed input [deg/s]. Depending on profile it is constant, a peak, or a constraint.",
+    "SC11": "Maximum rate of change of angular acceleration used by S-Curve [deg/s³].",
+    "IN01": "Total spacecraft mass [kg] used by geometry-based inertia. Manual inertia is not silently scaled.",
+    "IN13": "Spacecraft inertia about body X [kg·m²], used directly when Manual inertia is active.",
+    "PR06": "Frame in which attitude is interpreted and exported. VVLH depends on the importing object's trajectory.",
+    "PR04": "Nominal spacing of scientific samples [s]. Exact maneuver boundaries may add extra samples.",
+    "RW05": "Nominal wheel torque magnitude [N·m], before the configured derating factor.",
+    "RW06": "Maximum stored wheel momentum [N·m·s] used by saturation checks."
+  }
+}

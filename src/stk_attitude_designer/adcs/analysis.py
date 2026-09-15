@@ -1,0 +1,341 @@
+"""Single deterministic preliminary-ADCS computation pipeline."""
+
+from __future__ import annotations
+
+import logging
+import typing
+
+import numpy as np
+
+from ..domain.solution import AttitudeSolution, Severity
+from .allocation import PreparedWheelAllocation, allocate_wheel_torque
+from .config import AdcsConfig
+from .disturbance import disturbance_torque
+from .payload import analyze_payload
+from .pointing import jitter_proxy, pointing_budget
+from .power import power_proxy
+from .rigid_body import required_body_torque
+from .solution import AdcsEvent, AdcsEventType, AdcsSolution
+from .validation import actuator_events, limiting_constraint
+from .wheel_dynamics import integrate_wheel_states
+
+logger = logging.getLogger(__name__)
+
+
+def _duty(time: np.ndarray, mask: np.ndarray) -> float:
+    duration = float(time[-1] - time[0])
+    return float(np.trapezoid(mask.astype(float), time) / duration) if duration > 0 else 0.0
+
+
+def _interval_duration(intervals: tuple[tuple[float, float], ...]) -> float:
+    return float(sum(end - start for start, end in intervals))
+
+
+def _estimated_saturation_time(
+    time: np.ndarray, momentum: np.ndarray, wheel_torque: np.ndarray, limits: np.ndarray
+) -> typing.Optional[float]:
+    estimates: list[float] = []
+    elapsed = float(time[-1] - time[0])
+    for j in range(momentum.shape[1]):
+        average_rate = float(np.trapezoid(wheel_torque[:, j], time) / max(elapsed, 1e-12))
+        if abs(average_rate) < 1e-12:
+            continue
+        current = float(momentum[-1, j])
+        target = np.sign(average_rate) * limits[j]
+        remaining = (target - current) / average_rate
+        if remaining >= 0:
+            estimates.append(float(time[-1] + remaining))
+    return min(estimates) if estimates else None
+
+
+def analyze_adcs(
+    attitude: AttitudeSolution,
+    config: AdcsConfig,
+    boresight_axis: str = "+Z",
+    *,
+    prepared_allocation: typing.Optional[PreparedWheelAllocation] = None,
+    prepared_off_nadir_deg: typing.Optional[np.ndarray] = None,
+) -> AdcsSolution:
+    """Consume an existing attitude result and add preliminary dynamics."""
+    inertia = config.effective_inertia().matrix()
+    if not config.wheels:
+        raise ValueError("At least three reaction wheels must be configured")
+    if not 0 <= config.warning_margin_fraction < 1:
+        raise ValueError("Actuator warning margin must be in [0, 1)")
+    if config.desaturation.enabled and not (
+        0 <= config.desaturation.target_fraction < config.desaturation.threshold_fraction <= 1
+    ):
+        raise ValueError("Unload target must be below its threshold and both must be in [0, 1]")
+    for wheel in config.wheels:
+        if (
+            min(
+                wheel.max_torque_Nm,
+                wheel.max_momentum_Nms,
+                wheel.max_speed_rpm,
+                wheel.wheel_inertia_kgm2,
+                wheel.torque_derating_factor,
+                wheel.allocation_weight,
+            )
+            <= 0
+        ):
+            raise ValueError(f"{wheel.name}: wheel limits and inertia must be positive")
+    body_torque = required_body_torque(
+        inertia, attitude.body_rate_deg_s, attitude.body_accel_deg_s2
+    )
+    disturbance = disturbance_torque(attitude.time_s, config.disturbance)
+    total_required = body_torque + disturbance
+    wheel_torque, diagnostics = allocate_wheel_torque(
+        total_required, config.wheels, prepared=prepared_allocation
+    )
+    momentum, speed, desat_active, unload = integrate_wheel_states(
+        attitude.time_s, wheel_torque, config.wheels, config.desaturation
+    )
+
+    torque_limits = np.asarray([wheel.effective_max_torque_Nm for wheel in config.wheels])
+    momentum_limits = np.asarray([wheel.max_momentum_Nms for wheel in config.wheels])
+    speed_limits = np.asarray([wheel.max_speed_rpm for wheel in config.wheels])
+    torque_margin = 1.0 - np.abs(wheel_torque) / torque_limits[None, :]
+    momentum_margin = 1.0 - np.abs(momentum) / momentum_limits[None, :]
+    speed_margin = 1.0 - np.abs(speed) / speed_limits[None, :]
+
+    jitter = jitter_proxy(speed, wheel_torque, config.wheels, config.jitter)
+    payload = analyze_payload(
+        attitude,
+        config.settling,
+        config.payload,
+        jitter,
+        boresight_axis,
+        prepared_off_nadir_deg,
+    )
+    payload_active = (
+        payload.exposure_start_valid
+        if config.payload.enabled
+        else np.zeros(len(attitude.time_s), dtype=bool)
+    )
+    power, energy_Wh = power_proxy(
+        attitude.time_s,
+        speed,
+        wheel_torque,
+        config.wheels,
+        payload.stable,
+        payload_active,
+        config.power,
+    )
+    events, violations = actuator_events(
+        attitude.time_s,
+        wheel_torque,
+        momentum,
+        speed,
+        config.wheels,
+        config.warning_margin_fraction,
+        config.strict_actuator_limits,
+    )
+    extra_events: list[AdcsEvent] = []
+    if not diagnostics.controllable:
+        controllability_event = AdcsEvent(
+            AdcsEventType.CONTROLLABILITY_LOSS,
+            float(attitude.time_s[0]),
+            f"Reaction-wheel system cannot provide 3-axis control (rank {diagnostics.rank}/3, "
+            f"{diagnostics.enabled_count} enabled wheels)",
+            Severity.ERROR,
+        )
+        extra_events.append(controllability_event)
+        violations = (*violations, controllability_event)
+        torque_margin = np.full_like(wheel_torque, -1.0)
+        momentum_margin = np.full_like(momentum, -1.0)
+        speed_margin = np.full_like(speed, -1.0)
+
+    if diagnostics.condition_number > 100:
+        extra_events.append(
+            AdcsEvent(
+                AdcsEventType.POOR_CONDITIONING,
+                float(attitude.time_s[0]),
+                f"Wheel allocation is poorly conditioned (condition number "
+                f"{diagnostics.condition_number:.3g})",
+                Severity.WARNING,
+            )
+        )
+    unload_starts = np.flatnonzero(desat_active & ~np.r_[False, desat_active[:-1]])
+    extra_events.extend(
+        AdcsEvent(
+            AdcsEventType.MOMENTUM_UNLOAD,
+            float(attitude.time_s[index]),
+            "Automatic preliminary momentum unload begins",
+            Severity.INFO,
+        )
+        for index in unload_starts
+    )
+    all_events = tuple(sorted((*events, *extra_events), key=lambda event: event.time_s))
+    warnings = tuple(event.message for event in all_events if event.severity == Severity.WARNING)
+    torque_norm = np.linalg.norm(total_required, axis=1)
+    usable_duration = _interval_duration(payload.usable_intervals)
+    exposure_duration = _interval_duration(payload.exposure_intervals)
+    enabled_indices = [i for i, wheel in enumerate(config.wheels) if wheel.enabled]
+    enabled_margin = np.ix_(np.arange(len(attitude.time_s)), enabled_indices) if enabled_indices else None
+    limit = limiting_constraint(torque_margin, speed_margin, momentum_margin, config.wheels)
+
+    peak_wheel_torque = float(np.max(np.abs(wheel_torque[:, enabled_indices]))) if enabled_indices else 0.0
+    peak_wheel_speed = float(np.max(np.abs(speed[:, enabled_indices]))) if enabled_indices else 0.0
+    peak_wheel_momentum = float(np.max(np.abs(momentum[:, enabled_indices]))) if enabled_indices else 0.0
+
+    if not diagnostics.controllable:
+        min_torque_margin = -1.0
+        min_speed_margin = -1.0
+        min_momentum_margin = -1.0
+        min_actuator_margin = -1.0
+    elif enabled_margin is not None:
+        min_torque_margin = float(np.min(torque_margin[enabled_margin]))
+        min_speed_margin = float(np.min(speed_margin[enabled_margin]))
+        min_momentum_margin = float(np.min(momentum_margin[enabled_margin]))
+        min_actuator_margin = float(min(min_torque_margin, min_speed_margin, min_momentum_margin))
+    else:
+        min_torque_margin = -1.0
+        min_speed_margin = -1.0
+        min_momentum_margin = -1.0
+        min_actuator_margin = -1.0
+
+    summary: dict[str, object] = {
+        "controllable": diagnostics.controllable,
+        "peak_body_rate_deg_s": float(np.max(np.linalg.norm(attitude.body_rate_deg_s, axis=1))),
+        "peak_body_accel_deg_s2": float(np.max(np.linalg.norm(attitude.body_accel_deg_s2, axis=1))),
+        "peak_body_torque_Nm": float(np.max(torque_norm)),
+        "rms_body_torque_Nm": float(np.sqrt(np.mean(torque_norm**2))),
+        "integrated_absolute_torque_Nms": float(np.trapezoid(torque_norm, attitude.time_s)),
+        "peak_wheel_torque_Nm": peak_wheel_torque,
+        "peak_wheel_speed_rpm": peak_wheel_speed,
+        "peak_wheel_momentum_Nms": peak_wheel_momentum,
+        "minimum_torque_margin_fraction": min_torque_margin,
+        "minimum_speed_margin_fraction": min_speed_margin,
+        "minimum_momentum_margin_fraction": min_momentum_margin,
+        "minimum_actuator_margin_fraction": min_actuator_margin,
+        "wheel_count": len(config.wheels),
+        "enabled_wheel_count": diagnostics.enabled_count,
+        "allocation_rank": diagnostics.rank,
+        "allocation_condition_number": diagnostics.condition_number,
+        "allocation_redundancy": diagnostics.redundancy,
+        "axis_torque_envelope_Nm": diagnostics.axis_torque_envelope_Nm.tolist(),
+        "rw_sizing": {
+            "peak_torque_Nm": peak_wheel_torque,
+            "peak_momentum_Nms": peak_wheel_momentum,
+            "peak_speed_rpm": peak_wheel_speed,
+            "margin_20": {
+                "torque_Nm": peak_wheel_torque * 1.20,
+                "momentum_Nms": peak_wheel_momentum * 1.20,
+                "speed_rpm": peak_wheel_speed * 1.20,
+            },
+            "margin_30": {
+                "torque_Nm": peak_wheel_torque * 1.30,
+                "momentum_Nms": peak_wheel_momentum * 1.30,
+                "speed_rpm": peak_wheel_speed * 1.30,
+            },
+            "recommended_torque_Nm": peak_wheel_torque * (1.0 + config.warning_margin_fraction),
+            "recommended_momentum_Nms": peak_wheel_momentum * (1.0 + config.warning_margin_fraction),
+            "recommended_speed_rpm": peak_wheel_speed * (1.0 + config.warning_margin_fraction),
+        },
+        "payload_usable_fraction": _duty(attitude.time_s, payload.usable),
+        "payload_active_fraction": _duty(attitude.time_s, payload_active),
+        "payload_usable_duration_s": usable_duration,
+        "payload_window_count": len(payload.usable_intervals),
+        "longest_payload_window_s": max((b - a for a, b in payload.usable_intervals), default=0.0),
+        "valid_exposure_window_count": len(payload.exposure_intervals),
+        "total_acquisition_time_s": exposure_duration,
+        "longest_acquisition_window_s": max(
+            (b - a for a, b in payload.exposure_intervals), default=0.0
+        ),
+        "settling_fraction": 1.0 - _duty(attitude.time_s, payload.stable),
+        "desaturation_fraction": _duty(attitude.time_s, desat_active),
+        "wheel_torque_high_fraction": _duty(
+            attitude.time_s,
+            np.max(np.abs(wheel_torque) / torque_limits[None, :], axis=1) > 0.8,
+        ),
+        "wheel_speed_high_fraction": _duty(
+            attitude.time_s, np.max(np.abs(speed) / speed_limits[None, :], axis=1) > 0.8
+        ),
+        "average_power_W": float(
+            np.trapezoid(power, attitude.time_s) / (attitude.time_s[-1] - attitude.time_s[0])
+        ),
+        "peak_power_W": float(np.max(power)),
+        "energy_Wh": energy_Wh,
+        "estimated_saturation_time_s": _estimated_saturation_time(
+            attitude.time_s, momentum, wheel_torque, momentum_limits
+        ),
+        "limiting_constraint": limit,
+        **pointing_budget(config.pointing),
+    }
+    result = AdcsSolution(
+        attitude.time_s,
+        body_torque,
+        disturbance,
+        total_required,
+        wheel_torque,
+        momentum,
+        speed,
+        torque_margin,
+        momentum_margin,
+        speed_margin,
+        payload.stable,
+        payload.usable,
+        payload.exposure_start_valid,
+        jitter,
+        power,
+        desat_active,
+        unload,
+        payload.off_nadir_deg,
+        tuple(wheel.name for wheel in config.wheels),
+        payload.usable_intervals,
+        payload.exposure_intervals,
+        all_events,
+        warnings,
+        violations,
+        summary,
+    )
+    result.validate_arrays()
+    return result
+
+
+def wheel_requirements_estimate(
+    attitude: AttitudeSolution,
+    config: AdcsConfig,
+    margin_fraction: float = 0.30,
+) -> dict[str, object]:
+    """Estimate required and recommended reaction wheel sizing from attitude kinematics and inertia."""
+    inertia = config.effective_inertia().matrix()
+    body_torque = required_body_torque(
+        inertia, attitude.body_rate_deg_s, attitude.body_accel_deg_s2
+    )
+    disturbance = disturbance_torque(attitude.time_s, config.disturbance)
+    total_required = body_torque + disturbance
+    wheel_torque, diag = allocate_wheel_torque(total_required, config.wheels)
+    momentum, speed, _, _ = integrate_wheel_states(
+        attitude.time_s, wheel_torque, config.wheels, config.desaturation
+    )
+    enabled_indices = [i for i, w in enumerate(config.wheels) if w.enabled]
+    indices = enabled_indices if enabled_indices else list(range(len(config.wheels)))
+    peak_torque = float(np.max(np.abs(wheel_torque[:, indices]))) if len(wheel_torque) else 0.0
+    peak_momentum = float(np.max(np.abs(momentum[:, indices]))) if len(momentum) else 0.0
+    peak_speed = float(np.max(np.abs(speed[:, indices]))) if len(speed) else 0.0
+    margin_f = max(0.0, float(margin_fraction))
+    return {
+        "controllable": diag.controllable,
+        "rank": diag.rank,
+        "condition_number": diag.condition_number,
+        "peak_torque_Nm": peak_torque,
+        "peak_momentum_Nms": peak_momentum,
+        "peak_speed_rpm": peak_speed,
+        "margin_20": {
+            "torque_Nm": peak_torque * 1.20,
+            "momentum_Nms": peak_momentum * 1.20,
+            "speed_rpm": peak_speed * 1.20,
+        },
+        "margin_30": {
+            "torque_Nm": peak_torque * 1.30,
+            "momentum_Nms": peak_momentum * 1.30,
+            "speed_rpm": peak_speed * 1.30,
+        },
+        "custom_margin": {
+            "margin_fraction": margin_f,
+            "torque_Nm": peak_torque * (1.0 + margin_f),
+            "momentum_Nms": peak_momentum * (1.0 + margin_f),
+            "speed_rpm": peak_speed * (1.0 + margin_f),
+        },
+    }

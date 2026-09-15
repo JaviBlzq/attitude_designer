@@ -1,0 +1,305 @@
+{
+  "format": "stk-attitude-designer-project",
+  "version": 4,
+  "config": {
+    "project_name": "Final pause regression",
+    "scenario_epoch_utc": "1 Jan 2026 00:00:00.000",
+    "duration_s": 300.0,
+    "calculation_dt_s": 0.1,
+    "central_body": "Earth",
+    "reference_frame": "VVLH",
+    "ypr_sequence": "321",
+    "preview_fps": 30,
+    "export_format": "AttitudeTimeQuaternions",
+    "custom_stk_axes": "",
+    "interpolation_method": "Lagrange",
+    "interpolation_order": 1,
+    "boresight_axis": "+Z"
+  },
+  "limits": {
+    "max_abs_roll_deg": {
+      "enabled": false,
+      "value": 180.0
+    },
+    "max_abs_pitch_deg": {
+      "enabled": false,
+      "value": 90.0
+    },
+    "max_abs_yaw_deg": {
+      "enabled": false,
+      "value": 180.0
+    },
+    "max_body_rate_deg_s": {
+      "enabled": true,
+      "value": 5.0
+    },
+    "max_body_accel_deg_s2": {
+      "enabled": true,
+      "value": 1.0
+    },
+    "max_body_jerk_deg_s3": {
+      "enabled": false,
+      "value": 1.0
+    }
+  },
+  "maneuvers": [
+    {
+      "name": "Scan A",
+      "start_time_s": 0.0,
+      "enabled": true,
+      "id": "0c858275291d4351abb96275975744e1",
+      "axis": "Roll",
+      "min_angle_deg": -30,
+      "max_angle_deg": 30,
+      "duration_s": 120,
+      "cycles": 3.0,
+      "profile": "Sinusoidal",
+      "timing_mode": "Duration driven",
+      "period_s": 120,
+      "max_rate_deg_s": 1.0,
+      "max_accel_deg_s2": 0.2,
+      "max_jerk_deg_s3": 0.1,
+      "dwell_at_min_s": 0.0,
+      "dwell_at_max_s": 0.0,
+      "initial_direction": 1,
+      "phase_deg": -90.0,
+      "repeat_mode": "Duration",
+      "define_by": "Period",
+      "initial_position": "Minimum",
+      "custom_start_deg": 0.0,
+      "type": "scan"
+    },
+    {
+      "name": "Hold",
+      "start_time_s": 120,
+      "enabled": true,
+      "id": "a5233429b8a441a3a2bee9fe31ba7d6b",
+      "duration_s": 20,
+      "roll_deg": 0.0,
+      "pitch_deg": 0.0,
+      "yaw_deg": 0.0,
+      "axes": [
+        "Roll"
+      ],
+      "attitude_source": "Incoming attitude",
+      "type": "hold"
+    },
+    {
+      "name": "Scan B",
+      "start_time_s": 140,
+      "enabled": true,
+      "id": "cf6347043715428eba178b47953a2961",
+      "axis": "Roll",
+      "min_angle_deg": -30,
+      "max_angle_deg": 30,
+      "duration_s": 160,
+      "cycles": 3.0,
+      "profile": "Sinusoidal",
+      "timing_mode": "Duration driven",
+      "period_s": 120,
+      "max_rate_deg_s": 1.0,
+      "max_accel_deg_s2": 0.2,
+      "max_jerk_deg_s3": 0.1,
+      "dwell_at_min_s": 0.0,
+      "dwell_at_max_s": 0.0,
+      "initial_direction": 1,
+      "phase_deg": -90.0,
+      "repeat_mode": "Duration",
+      "define_by": "Period",
+      "initial_position": "Minimum",
+      "custom_start_deg": 0.0,
+      "type": "scan"
+    }
+  ],
+  "model_path": "",
+  "model_alignment_ypr_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "adcs": {
+    "fidelity": "Preliminary ADCS",
+    "advanced_mode": false,
+    "spacecraft_mass_kg": 175.0,
+    "inertia_mode": "Estimate From Geometry",
+    "geometry": {
+      "mass_kg": 175.0,
+      "bus_x_m": 1.2,
+      "bus_y_m": 0.6,
+      "bus_z_m": 0.7,
+      "solar_array_length_m": 0.8,
+      "solar_array_width_m": 0.4,
+      "solar_array_thickness_m": 0.02,
+      "solar_array_mass_fraction": 0.12,
+      "payload_aperture_diameter_m": 0.25,
+      "payload_baffle_length_m": 0.35,
+      "payload_boresight_axis": "+Z"
+    },
+    "inertia": {
+      "ixx_kgm2": 18.0,
+      "iyy_kgm2": 15.0,
+      "izz_kgm2": 12.0,
+      "ixy_kgm2": 0.0,
+      "ixz_kgm2": 0.0,
+      "iyz_kgm2": 0.0
+    },
+    "wheels": [
+      {
+        "name": "RW-1",
+        "axis": [
+          0.5773502691878777,
+          0.5773502691878777,
+          0.577350269193122
+        ],
+        "max_torque_Nm": 0.08,
+        "max_momentum_Nms": 4.0,
+        "max_speed_rpm": 6000.0,
+        "wheel_inertia_kgm2": 0.001,
+        "initial_speed_rpm": 0.0,
+        "enabled": true,
+        "minimum_speed_rpm": null,
+        "torque_derating_factor": 1.0,
+        "allocation_weight": 1.0,
+        "idle_power_W": 1.0,
+        "speed_power_W_per_rpm": 0.0001,
+        "torque_power_W_per_Nm": 20.0
+      },
+      {
+        "name": "RW-2",
+        "axis": [
+          -0.5773502691878776,
+          0.5773502691878777,
+          0.577350269193122
+        ],
+        "max_torque_Nm": 0.08,
+        "max_momentum_Nms": 4.0,
+        "max_speed_rpm": 6000.0,
+        "wheel_inertia_kgm2": 0.001,
+        "initial_speed_rpm": 0.0,
+        "enabled": true,
+        "minimum_speed_rpm": null,
+        "torque_derating_factor": 1.0,
+        "allocation_weight": 1.0,
+        "idle_power_W": 1.0,
+        "speed_power_W_per_rpm": 0.0001,
+        "torque_power_W_per_Nm": 20.0
+      },
+      {
+        "name": "RW-3",
+        "axis": [
+          -0.5773502691878778,
+          -0.5773502691878776,
+          0.577350269193122
+        ],
+        "max_torque_Nm": 0.08,
+        "max_momentum_Nms": 4.0,
+        "max_speed_rpm": 6000.0,
+        "wheel_inertia_kgm2": 0.001,
+        "initial_speed_rpm": 0.0,
+        "enabled": true,
+        "minimum_speed_rpm": null,
+        "torque_derating_factor": 1.0,
+        "allocation_weight": 1.0,
+        "idle_power_W": 1.0,
+        "speed_power_W_per_rpm": 0.0001,
+        "torque_power_W_per_Nm": 20.0
+      },
+      {
+        "name": "RW-4",
+        "axis": [
+          0.5773502691878775,
+          -0.5773502691878778,
+          0.577350269193122
+        ],
+        "max_torque_Nm": 0.08,
+        "max_momentum_Nms": 4.0,
+        "max_speed_rpm": 6000.0,
+        "wheel_inertia_kgm2": 0.001,
+        "initial_speed_rpm": 0.0,
+        "enabled": true,
+        "minimum_speed_rpm": null,
+        "torque_derating_factor": 1.0,
+        "allocation_weight": 1.0,
+        "idle_power_W": 1.0,
+        "speed_power_W_per_rpm": 0.0001,
+        "torque_power_W_per_Nm": 20.0
+      }
+    ],
+    "pyramid_cant_angle_deg": 54.735610317,
+    "disturbance": {
+      "enabled": false,
+      "constant_Nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sinusoidal_amplitude_Nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "period_s": 90.0,
+      "phase_deg": 0.0
+    },
+    "desaturation": {
+      "enabled": false,
+      "threshold_fraction": 0.8,
+      "target_fraction": 0.3,
+      "unload_rate_Nms_s": 0.01,
+      "unload_duration_s": 30.0,
+      "cooldown_s": 60.0
+    },
+    "settling": {
+      "mode": "Fixed Settling Time",
+      "fixed_time_s": 2.0,
+      "rate_threshold_deg_s": 0.01,
+      "accel_threshold_deg_s2": 0.005,
+      "stable_window_s": 0.5
+    },
+    "payload": {
+      "enabled": true,
+      "max_off_nadir_deg": 35.0,
+      "max_body_rate_deg_s": 0.1,
+      "max_body_accel_deg_s2": 0.05,
+      "max_jitter_arcsec": 5.0,
+      "minimum_stable_duration_s": 0.5,
+      "require_dwell": false,
+      "exposure_time_s": 1.0,
+      "max_rate_during_exposure_deg_s": 0.05,
+      "max_accel_during_exposure_deg_s2": 0.02
+    },
+    "pointing": {
+      "star_tracker_arcsec": 2.0,
+      "gyro_arcsec": 1.0,
+      "control_arcsec": 3.0,
+      "alignment_arcsec": 2.0,
+      "thermoelastic_arcsec": 1.0,
+      "jitter_rms_arcsec": 1.0,
+      "user_terms_arcsec": {}
+    },
+    "jitter": {
+      "enabled": false,
+      "base_jitter_arcsec": 0.5,
+      "speed_coefficient_arcsec": 1.0,
+      "torque_coefficient_arcsec": 2.0
+    },
+    "power": {
+      "enabled": true,
+      "base_spacecraft_power_W": 150.0,
+      "payload_off_power_W": 0.0,
+      "payload_standby_power_W": 20.0,
+      "payload_imaging_power_W": 80.0
+    },
+    "warning_margin_fraction": 0.2,
+    "strict_actuator_limits": false,
+    "vector_scale": 1.0,
+    "vector_visibility": {
+      "body_axes": true,
+      "vvlh": true,
+      "boresight": true,
+      "nadir": true,
+      "wheel_axes": true
+    }
+  },
+  "program_mode": "Sequential Attitude Program"
+}

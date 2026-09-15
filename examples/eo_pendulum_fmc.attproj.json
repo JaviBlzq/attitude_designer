@@ -1,0 +1,48 @@
+{
+  "format": "stk-attitude-designer-project",
+  "version": 1,
+  "config": {
+    "project_name": "EO Pendulum FMC",
+    "scenario_epoch_utc": "1 Jan 2026 00:00:00.000",
+    "duration_s": 120.0,
+    "calculation_dt_s": 0.1,
+    "central_body": "Earth",
+    "reference_frame": "VVLH",
+    "ypr_sequence": "321",
+    "preview_fps": 30,
+    "export_format": "AttitudeTimeQuaternions",
+    "custom_stk_axes": "AWB VVLH",
+    "interpolation_method": "Lagrange",
+    "interpolation_order": 1,
+    "boresight_axis": "+Z"
+  },
+  "limits": {
+    "max_abs_roll_deg": {"enabled": true, "value": 8.0},
+    "max_abs_pitch_deg": {"enabled": true, "value": 12.0},
+    "max_abs_yaw_deg": {"enabled": true, "value": 2.0},
+    "max_body_rate_deg_s": {"enabled": true, "value": 3.5},
+    "max_body_accel_deg_s2": {"enabled": true, "value": 1.5},
+    "max_body_jerk_deg_s3": {"enabled": false, "value": 2.0}
+  },
+  "maneuvers": [
+    {
+      "name": "Roll S-Curve Scan", "start_time_s": 0.0, "enabled": true, "id": "example-roll",
+      "axis": "Roll", "min_angle_deg": -6.0, "max_angle_deg": 6.0, "duration_s": 120.0,
+      "cycles": 10.0, "profile": "S-Curve", "timing_mode": "Constraint driven", "period_s": 40.0,
+      "max_rate_deg_s": 0.8, "max_accel_deg_s2": 0.12, "max_jerk_deg_s3": 0.05,
+      "dwell_at_min_s": 0.0, "dwell_at_max_s": 0.0, "initial_direction": 1, "phase_deg": -90.0,
+      "type": "scan"
+    },
+    {
+      "name": "Pitch Sinusoidal Scan", "start_time_s": 0.0, "enabled": true, "id": "example-pitch",
+      "axis": "Pitch", "min_angle_deg": -10.0, "max_angle_deg": 10.0, "duration_s": 120.0,
+      "cycles": 6.0, "profile": "Sinusoidal", "timing_mode": "Duration driven", "period_s": 20.0,
+      "max_rate_deg_s": 4.0, "max_accel_deg_s2": 2.0, "max_jerk_deg_s3": 2.0,
+      "dwell_at_min_s": 0.0, "dwell_at_max_s": 0.0, "initial_direction": 1, "phase_deg": -90.0,
+      "type": "scan"
+    }
+  ],
+  "model_path": "",
+  "model_alignment_ypr_deg": [0.0, 0.0, 0.0]
+}
+

@@ -1,0 +1,90 @@
+site_name: STK Attitude Designer — Documentation & Technical Wiki
+site_description: Spacecraft attitude profile synthesis, preliminary ADCS analysis, and STK 13 export documentation.
+site_author: Google DeepMind & AOCS Engineering Team
+
+docs_dir: docs/wiki
+site_dir: site
+
+theme:
+  name: material
+  language: en
+  palette:
+    - scheme: slate
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - scheme: default
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.arithmatex:
+      generic: true
+  - admonition
+  - pymdownx.details
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+
+extra_javascript:
+  - https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - 01. Installation & Quickstart: 01_getting_started.md
+      - 02. Basic Analysis Workspace: 02_basic_analysis.md
+      - 03. Advanced Analysis Workspace: 03_advanced_analysis.md
+  - Maneuvers & Kinematics:
+      - 04. Attitude Programming & Timeline: 04_attitude_programming.md
+      - 05. Maneuvers Guide: 05_maneuvers.md
+      - 06. Profile Kinematics & S-Curves: 06_profiles.md
+  - Spacecraft Modeling & ADCS:
+      - 07. Spacecraft 3D Model: 07_spacecraft_model.md
+      - 08. Mass & Inertia Estimation: 08_mass_geometry_inertia.md
+      - 09. Reaction Wheels & Allocation: 09_reaction_wheels.md
+      - 10. Preliminary ADCS Dynamics: 10_adcs_analysis.md
+  - Mission Sizing & Tradeoffs:
+      - 11. Payload & Usability: 11_payload_analysis.md
+      - 12. Solar Power & Battery SoC: 12_power_proxy.md
+  - Design Studies:
+      - 13. Maneuver Optimization: 13_optimization.md
+      - 14. Monte Carlo Uncertainty: 14_monte_carlo.md
+  - Visualization & Validation:
+      - 15. 3D Attitude Viewer: 15_3d_viewer.md
+      - 16. Plots & Results: 16_plots_and_results.md
+      - 17. Validation & State Machine: 17_validation_and_state_machine.md
+  - Formats & Persistence:
+      - 18. STK 13 Attitude (.a) Export: 18_stk_export.md
+      - 19. Project Files & Serialization: 19_project_files.md
+  - Technical Reference:
+      - 20. Troubleshooting & Pitfalls: 20_troubleshooting.md
+      - 21. Scientific & Math Conventions: 21_scientific_conventions.md
+      - 22. System Architecture: 22_architecture.md
+      - 23. Developer & Extension Guide: 23_developer_guide.md
+      - 24. Testing & Verification Suite: 24_testing.md
+      - 25. Glossary of Terms & Symbols: 25_glossary.md
+      - 26. Frequently Asked Questions (FAQ): 26_faq.md
+

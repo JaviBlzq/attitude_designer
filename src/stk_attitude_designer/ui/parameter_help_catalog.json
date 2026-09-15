@@ -1,0 +1,1562 @@
+{
+  "PR01": {
+    "field_id": "PR01",
+    "label": "Nombre del proyecto",
+    "short": "Identifica este diseño en el proyecto y en los nombres sugeridos de exportación. No modifica la actitud.",
+    "aliases": []
+  },
+  "PR02": {
+    "field_id": "PR02",
+    "label": "Época de referencia [UTC]",
+    "short": "Fecha y hora UTC correspondientes a t = 0 del programa. Deben coincidir con la época utilizada al importar el archivo en STK.",
+    "aliases": []
+  },
+  "PR03": {
+    "field_id": "PR03",
+    "label": "Horizonte de análisis [s]",
+    "short": "Tiempo final que se analizará desde t = 0. Un scan «Hasta el final» ocupa el tiempo restante; mostrar aparte el fin programado si lo supera.",
+    "aliases": []
+  },
+  "PR04": {
+    "field_id": "PR04",
+    "label": "Paso de cálculo nominal [s]",
+    "short": "Separación nominal entre muestras de actitud. El motor puede añadir fronteras exactas de maniobra; no es el intervalo de actualización del visor.",
+    "aliases": []
+  },
+  "PR05": {
+    "field_id": "PR05",
+    "label": "Cuerpo central",
+    "short": "Cuerpo central declarado para la referencia y exportación, por ejemplo Earth. Este campo no añade una propagación orbital al diseño de actitud.",
+    "aliases": []
+  },
+  "PR06": {
+    "field_id": "PR06",
+    "label": "Sistema de referencia",
+    "short": "Marco respecto al que se interpretan y exportan las actitudes. Cambiarlo no convierte automáticamente una trayectoria ya diseñada entre marcos.",
+    "aliases": []
+  },
+  "PR07": {
+    "field_id": "PR07",
+    "label": "Convención Euler",
+    "short": "Convención vigente: R = Rx(roll)·Ry(pitch)·Rz(yaw), transformación activa cuerpo a referencia. El archivo STK contiene la transformación inversa mediante quaternions.",
+    "aliases": []
+  },
+  "PR08": {
+    "field_id": "PR08",
+    "label": "Frecuencia de reproducción [fps]",
+    "short": "Actualizaciones por segundo de la vista previa. Cambia la animación, no las muestras científicas ni la velocidad física del programa.",
+    "aliases": []
+  },
+  "PR09": {
+    "field_id": "PR09",
+    "label": "Eje de apuntamiento del payload",
+    "short": "Dirección óptica expresada en ejes del cuerpo. Se utiliza para representar el apuntamiento y calcular su desviación respecto a la dirección nominal.",
+    "aliases": []
+  },
+  "PR10": {
+    "field_id": "PR10",
+    "label": "Alcance del cálculo",
+    "short": "Cinemática calcula orientación y sus derivadas. ADCS preliminar añade cargas, ruedas, payload y potencia según configuración; no simula control en lazo cerrado.",
+    "aliases": []
+  },
+  "PR11": {
+    "field_id": "PR11",
+    "label": "Pestaña de análisis",
+    "short": "Básico muestra controles esenciales; Avanzado da acceso al detalle. Cambiar de pestaña conserva parámetros y resultados, y no activa ADCS.",
+    "aliases": []
+  },
+  "SG01": {
+    "field_id": "SG01",
+    "label": "Nombre del segmento",
+    "short": "Nombre que permite reconocer este tramo en la tabla, la cronología y las incidencias. No define su orden temporal.",
+    "aliases": []
+  },
+  "SG02": {
+    "field_id": "SG02",
+    "label": "Incluir en el programa",
+    "short": "Incluye este segmento en el cálculo. Al desactivarlo, se muestra antes el efecto sobre la secuencia; sus parámetros se conservan.",
+    "aliases": []
+  },
+  "SG03": {
+    "field_id": "SG03",
+    "label": "Tipo de segmento",
+    "short": "Scan repite un barrido, Slew cambia la orientación, Hold la mantiene y CSV importa una trayectoria. Cambiar de tipo requiere revisar los parámetros resultantes.",
+    "aliases": []
+  },
+  "SG04": {
+    "field_id": "SG04",
+    "label": "Identificador del segmento",
+    "short": "Identifica de forma estable este segmento aunque cambie su nombre u orden. Se utiliza para enlazar incidencias y dependencias; no tiene unidades.",
+    "aliases": []
+  },
+  "SG05": {
+    "field_id": "SG05",
+    "label": "Inicio absoluto [s]",
+    "short": "Instante de inicio medido desde la época del proyecto. En una secuencia enlazada se calcula a partir del segmento anterior; en legacy se edita como tiempo absoluto.",
+    "aliases": []
+  },
+  "SG06": {
+    "field_id": "SG06",
+    "label": "Duración [s]",
+    "short": "Tiempo ocupado por el segmento cuando se define por duración. Si se resuelve por restricciones o ciclos, mostrar aquí la duración resultante en lectura.",
+    "aliases": []
+  },
+  "SG07": {
+    "field_id": "SG07",
+    "label": "Comenzar",
+    "short": "Elige si el segmento empieza después del anterior, tras otro segmento o en un instante absoluto. La cronología muestra siempre el inicio resuelto.",
+    "aliases": []
+  },
+  "SG08": {
+    "field_id": "SG08",
+    "label": "Después de",
+    "short": "Segmento cuyo final determina este inicio. No se permiten dependencias circulares ni referencias a segmentos inexistentes.",
+    "aliases": []
+  },
+  "SG09": {
+    "field_id": "SG09",
+    "label": "Separación temporal [s]",
+    "short": "Tiempo añadido al final del segmento de referencia. Un valor negativo puede crear solapamientos que deben validarse.",
+    "aliases": []
+  },
+  "SG10": {
+    "field_id": "SG10",
+    "label": "Fin calculado [s]",
+    "short": "Instante final obtenido con el perfil y el estado de entrada reales. Es el valor utilizado por la cronología y los segmentos dependientes.",
+    "aliases": []
+  },
+  "SG11": {
+    "field_id": "SG11",
+    "label": "Fijar inicio absoluto",
+    "short": "Mantiene este instante al modificar segmentos anteriores. Si la secuencia deja de caber, se muestra un conflicto en lugar de desplazarlo silenciosamente.",
+    "aliases": []
+  },
+  "SG12": {
+    "field_id": "SG12",
+    "label": "Repeticiones del grupo",
+    "short": "Número de veces que se ejecuta la subsecuencia completa. La duración incluye todos sus scans, holds y transiciones.",
+    "aliases": []
+  },
+  "SG13": {
+    "field_id": "SG13",
+    "label": "Secuencia / Movimiento combinado",
+    "short": "Una secuencia encadena tramos. Un movimiento combinado permite órdenes simultáneas en ejes distintos, sujetas a validación conjunta.",
+    "aliases": []
+  },
+  "SG14": {
+    "field_id": "SG14",
+    "label": "Comportamiento en huecos",
+    "short": "Define qué actitud se mantiene cuando no hay orden explícita. La opción propuesta mantiene la última actitud y representa ese intervalo en la cronología.",
+    "aliases": []
+  },
+  "SG15": {
+    "field_id": "SG15",
+    "label": "Actitud inicial [°]",
+    "short": "Roll, Pitch y Yaw al comenzar el programa, con la convención y referencia indicadas. Establece el estado de entrada del primer segmento.",
+    "aliases": []
+  },
+  "SG16": {
+    "field_id": "SG16",
+    "label": "Instante de pausa solicitado [s]",
+    "short": "Punto donde se desea detener el barrido. El programa debe comprobar si puede conectar con un Hold o necesita desplazarse a una parada compatible.",
+    "aliases": []
+  },
+  "SG17": {
+    "field_id": "SG17",
+    "label": "Reanudar patrón",
+    "short": "Continúa desde el estado de salida o reinicia el ciclo mediante una transición. No cambia de fase ni de actitud de forma instantánea.",
+    "aliases": []
+  },
+  "SG18": {
+    "field_id": "SG18",
+    "label": "Programa secuencial / Comandos heredados",
+    "short": "Indica qué reglas temporales usa el proyecto. Convertir comandos heredados a secuencia crea una copia y permite revisar diferencias antes de aceptarlas.",
+    "aliases": []
+  },
+  "SC01": {
+    "field_id": "SC01",
+    "label": "Eje del barrido",
+    "short": "Ángulo Euler que varía durante este scan: Roll, Pitch o Yaw. En movimientos combinados su derivada no equivale necesariamente a una componente de velocidad física.",
+    "aliases": []
+  },
+  "SC02": {
+    "field_id": "SC02",
+    "label": "Ángulo mínimo [°]",
+    "short": "Menor valor ordenado en el barrido. Debe ser inferior al máximo; ambos extremos se expresan en la referencia y convención del proyecto.",
+    "aliases": []
+  },
+  "SC03": {
+    "field_id": "SC03",
+    "label": "Ángulo máximo [°]",
+    "short": "Mayor valor ordenado en el barrido. La excursión total es máximo menos mínimo, no la amplitud respecto al centro.",
+    "aliases": []
+  },
+  "SC04": {
+    "field_id": "SC04",
+    "label": "Excursión [°]",
+    "short": "Diferencia entre los dos extremos del barrido. En un rango simétrico ±A, la excursión es 2A.",
+    "aliases": []
+  },
+  "SC05": {
+    "field_id": "SC05",
+    "label": "Forma del barrido",
+    "short": "Define cómo varían ángulo, velocidad y aceleración entre extremos. Las formas ideales pueden presentar discontinuidades; las suaves deben comprobarse con sus límites.",
+    "aliases": []
+  },
+  "SC06": {
+    "field_id": "SC06",
+    "label": "Repetir durante",
+    "short": "Limita la ejecución por ciclos, duración o tiempo restante del programa. «Hasta el final» no deja un final libre para añadir otro segmento después sin acotarlo.",
+    "aliases": []
+  },
+  "SC07": {
+    "field_id": "SC07",
+    "label": "Número de ciclos",
+    "short": "Un ciclo completo recorre ida y vuelta. Inicio intermedio y fracciones alteran el punto de salida; consulta el número de tramos y fin resueltos.",
+    "aliases": []
+  },
+  "SC08": {
+    "field_id": "SC08",
+    "label": "Definir movimiento por",
+    "short": "Elige el dato que gobierna el scan: período, velocidad o restricciones cinemáticas. Los demás valores se calculan o se muestran como no utilizados.",
+    "aliases": []
+  },
+  "SC09": {
+    "field_id": "SC09",
+    "label": "Período completo [s]",
+    "short": "Tiempo de ida y vuelta, incluidas las permanencias en ambos extremos. Debe dejar tiempo positivo para el movimiento.",
+    "aliases": []
+  },
+  "SC10": {
+    "field_id": "SC10",
+    "label": "Velocidad de barrido [°/s]",
+    "short": "En triángulo ideal es la velocidad constante; en sinusoidal definida por velocidad es el pico. En perfiles limitados es una cota que puede no alcanzarse.",
+    "aliases": []
+  },
+  "SC11": {
+    "field_id": "SC11",
+    "label": "Aceleración máxima local [°/s²]",
+    "short": "Cota de la aceleración del perfil cuando el modo la utiliza. No es el límite global de la norma de aceleración física de la nave.",
+    "aliases": []
+  },
+  "SC12": {
+    "field_id": "SC12",
+    "label": "Jerk máximo local [°/s³]",
+    "short": "Limita la rapidez de cambio de aceleración en los perfiles que admiten esa restricción. La ayuda debe indicar si el perfil y modo actuales realmente la aplican.",
+    "aliases": []
+  },
+  "SC13": {
+    "field_id": "SC13",
+    "label": "Permanencia en mínimo [s]",
+    "short": "Tiempo que se mantiene el extremo mínimo antes de continuar el ciclo. Forma parte del período; no pausa las órdenes independientes de otros ejes.",
+    "aliases": []
+  },
+  "SC14": {
+    "field_id": "SC14",
+    "label": "Permanencia en máximo [s]",
+    "short": "Tiempo que se mantiene el extremo máximo antes de invertir el sentido. No es un criterio de estabilización ni una pausa del visor.",
+    "aliases": []
+  },
+  "SC15": {
+    "field_id": "SC15",
+    "label": "Posición inicial del patrón",
+    "short": "Elige mínimo, centro, máximo o ángulo personalizado para empezar el scan. Debe ser compatible con la actitud de entrada del segmento.",
+    "aliases": []
+  },
+  "SC16": {
+    "field_id": "SC16",
+    "label": "Ángulo inicial [°]",
+    "short": "Valor inicial del scan cuando se elige Personalizado. Debe estar dentro del rango; si no, indicar el error y evitar recortarlo silenciosamente.",
+    "aliases": []
+  },
+  "SC17": {
+    "field_id": "SC17",
+    "label": "Sentido inicial",
+    "short": "Creciente se dirige hacia el máximo; decreciente hacia el mínimo. Mostrar cómo se resuelve cuando el inicio ya está en uno de los extremos.",
+    "aliases": []
+  },
+  "SC18": {
+    "field_id": "SC18",
+    "label": "Modo temporal heredado",
+    "short": "Campo de compatibilidad que puede intervenir en la resolución junto a «Definir por». Debe normalizarse de forma explícita; no mostrar dos controles contradictorios.",
+    "aliases": []
+  },
+  "SC19": {
+    "field_id": "SC19",
+    "label": "Fase legacy [°]",
+    "short": "Valor conservado de proyectos anteriores. El generador actual utiliza posición y dirección iniciales, y no consulta este campo; no presentarlo como control efectivo de fase.",
+    "aliases": []
+  },
+  "SC20": {
+    "field_id": "SC20",
+    "label": "Duración de tramo [s]",
+    "short": "Tiempo calculado para ir de un extremo al otro. El primer tramo puede ser parcial si el scan empieza en centro o posición personalizada.",
+    "aliases": []
+  },
+  "SL01": {
+    "field_id": "SL01",
+    "label": "Ejes a reorientar",
+    "short": "Ángulos Euler que cambian durante el Slew. Los ejes no seleccionados conservan su estado según el programa; sus objetivos no se aplican.",
+    "aliases": []
+  },
+  "SL02": {
+    "field_id": "SL02",
+    "label": "Roll objetivo [°]",
+    "short": "Valor de Roll al terminar la reorientación. Es un objetivo absoluto en la convención del proyecto, no el giro adicional desde la entrada.",
+    "aliases": []
+  },
+  "SL03": {
+    "field_id": "SL03",
+    "label": "Pitch objetivo [°]",
+    "short": "Valor de Pitch al terminar la reorientación. Solo se aplica si Pitch está seleccionado como eje activo.",
+    "aliases": []
+  },
+  "SL04": {
+    "field_id": "SL04",
+    "label": "Yaw objetivo [°]",
+    "short": "Valor de Yaw al terminar la reorientación. Las vueltas adicionales deben conservarse explícitamente, sin normalización silenciosa.",
+    "aliases": []
+  },
+  "SL05": {
+    "field_id": "SL05",
+    "label": "Perfil de reorientación",
+    "short": "Forma temporal del cambio entre actitud inicial y objetivo. Consulta velocidad, aceleración y continuidad calculadas antes de aceptar la maniobra.",
+    "aliases": []
+  },
+  "SL06": {
+    "field_id": "SL06",
+    "label": "Resolver duración",
+    "short": "Duración definida usa el tiempo solicitado cuando el perfil lo admite; por restricciones calcula la duración necesaria. Mostrar siempre el tiempo realmente resuelto.",
+    "aliases": []
+  },
+  "SL07": {
+    "field_id": "SL07",
+    "label": "Duración solicitada [s]",
+    "short": "Tiempo objetivo de la reorientación. Si no es compatible con el perfil y restricciones, se debe explicar el conflicto y mostrar el mínimo o resultado disponible.",
+    "aliases": []
+  },
+  "SL08": {
+    "field_id": "SL08",
+    "label": "Velocidad máxima local [°/s]",
+    "short": "Cota de velocidad de los perfiles que la usan. En un Slew combinado no sustituye al límite de norma de velocidad física de toda la nave.",
+    "aliases": []
+  },
+  "SL09": {
+    "field_id": "SL09",
+    "label": "Aceleración máxima local [°/s²]",
+    "short": "Cota de aceleración usada para dimensionar el perfil de reorientación. Su efecto depende de la forma y el modo temporal seleccionados.",
+    "aliases": []
+  },
+  "SL10": {
+    "field_id": "SL10",
+    "label": "Jerk máximo local [°/s³]",
+    "short": "Cota de cambio de aceleración utilizada por S-Curve. No se utiliza para limitar los otros perfiles actuales de Slew.",
+    "aliases": []
+  },
+  "SL11": {
+    "field_id": "SL11",
+    "label": "Terminar ejes a la vez",
+    "short": "Ajusta los ejes seleccionados a una duración común. Sin sincronización pueden llegar al objetivo en instantes distintos.",
+    "aliases": []
+  },
+  "HO01": {
+    "field_id": "HO01",
+    "label": "Duración de Hold [s]",
+    "short": "Tiempo durante el que el segmento mantiene la actitud. En proyectos heredados un Hold puede ser una actitud de base y no interrumpir un Scan.",
+    "aliases": []
+  },
+  "HO02": {
+    "field_id": "HO02",
+    "label": "Actitud a mantener",
+    "short": "Mantener entrada conserva la actitud al inicio. Un objetivo diferente necesita una transición antes del Hold; no se consigue mediante un salto instantáneo.",
+    "aliases": []
+  },
+  "HO03": {
+    "field_id": "HO03",
+    "label": "Roll mantenido [°]",
+    "short": "Valor constante de Roll durante el Hold según su semántica temporal. Comprobar coincidencia con el estado de entrada.",
+    "aliases": []
+  },
+  "HO04": {
+    "field_id": "HO04",
+    "label": "Pitch mantenido [°]",
+    "short": "Valor constante de Pitch durante el Hold. No implica que se hayan cumplido las condiciones de estabilidad del payload.",
+    "aliases": []
+  },
+  "HO05": {
+    "field_id": "HO05",
+    "label": "Yaw mantenido [°]",
+    "short": "Valor constante de Yaw durante el Hold. La referencia y convención son las del proyecto.",
+    "aliases": []
+  },
+  "CU01": {
+    "field_id": "CU01",
+    "label": "Archivo de trayectoria CSV",
+    "short": "Fuente con times y columnas de ángulo admitidas en grados. Validar existencia, tiempos y columnas antes de aplicar el segmento.",
+    "aliases": []
+  },
+  "CU02": {
+    "field_id": "CU02",
+    "label": "Intervalo importado [s]",
+    "short": "Tiempo solicitado del perfil importado. El motor actual lo limita por el final de times; revisar el intervalo efectivo y las muestras de salida.",
+    "aliases": []
+  },
+  "CU03": {
+    "field_id": "CU03",
+    "label": "Ejes importados",
+    "short": "Ejes cuyas columnas de ángulo se tomarán del CSV. La ausencia de una columna debe mostrarse explícitamente, no confundirse con un comando de cero grados.",
+    "aliases": []
+  },
+  "CU04": {
+    "field_id": "CU04",
+    "label": "Columnas de tiempo y ángulo",
+    "short": "Asigna tiempo [s] y Roll/Pitch/Yaw [°] a las columnas del archivo. Es una mejora de importación propuesta; el lector actual utiliza nombres fijos.",
+    "aliases": []
+  },
+  "CU05": {
+    "field_id": "CU05",
+    "label": "Origen temporal del CSV",
+    "short": "Define si los tiempos del archivo son locales al segmento o absolutos. La primera entrega debe documentar la interpretación local actual, sin conversión implícita.",
+    "aliases": []
+  },
+  "LI01": {
+    "field_id": "LI01",
+    "label": "Límite de valor absoluto Roll [°]",
+    "short": "Mayor magnitud permitida del ángulo Roll respecto a cero. Se comprueba sobre la serie de ángulo, no sobre una norma vectorial.",
+    "aliases": []
+  },
+  "LI02": {
+    "field_id": "LI02",
+    "label": "Límite de valor absoluto Pitch [°]",
+    "short": "Mayor magnitud permitida de Pitch. Es un requisito configurado; no modifica automáticamente el perfil ni su representación Euler.",
+    "aliases": []
+  },
+  "LI03": {
+    "field_id": "LI03",
+    "label": "Límite de valor absoluto Yaw [°]",
+    "short": "Mayor magnitud permitida de Yaw, incluidas las vueltas representadas en la serie. No equivale a una distancia angular mínima entre actitudes.",
+    "aliases": []
+  },
+  "LI04": {
+    "field_id": "LI04",
+    "label": "Límite ‖ω‖ [°/s]",
+    "short": "Cota de la norma de velocidad angular física del cuerpo, calculada a partir de las rotaciones. No es una cota independiente para cada derivada Euler.",
+    "aliases": []
+  },
+  "LI05": {
+    "field_id": "LI05",
+    "label": "Límite ‖α‖ [°/s²]",
+    "short": "Cota de la norma de aceleración angular física. Se compara con la solución conjunta, incluidas las maniobras simultáneas.",
+    "aliases": []
+  },
+  "LI06": {
+    "field_id": "LI06",
+    "label": "Límite de norma de jerk [°/s³]",
+    "short": "Cota de la norma de la derivada de aceleración física calculada. Los cambios abruptos y el muestreo pueden influir en los picos.",
+    "aliases": []
+  },
+  "IN01": {
+    "field_id": "IN01",
+    "label": "Masa total de la nave [kg]",
+    "short": "Masa usada en la estimación geométrica de inercia. En modo manual no escala automáticamente la matriz introducida; evitar dos campos de masa independientes.",
+    "aliases": []
+  },
+  "IN02": {
+    "field_id": "IN02",
+    "label": "Fuente de inercia",
+    "short": "Manual usa la matriz indicada. Geometría estima una matriz a partir de masa, bus y paneles mediante un modelo rígido preliminar.",
+    "aliases": []
+  },
+  "IN03": {
+    "field_id": "IN03",
+    "label": "Longitud del bus en X [m]",
+    "short": "Dimensión del prisma del bus a lo largo de X del cuerpo. Afecta a la geometría y a la inercia estimada.",
+    "aliases": []
+  },
+  "IN04": {
+    "field_id": "IN04",
+    "label": "Longitud del bus en Y [m]",
+    "short": "Dimensión del bus a lo largo de Y del cuerpo. También interviene en la posición lateral de los paneles solares del modelo.",
+    "aliases": []
+  },
+  "IN05": {
+    "field_id": "IN05",
+    "label": "Longitud del bus en Z [m]",
+    "short": "Dimensión del bus a lo largo de Z del cuerpo. Solo cambia la inercia efectiva si se selecciona estimación geométrica.",
+    "aliases": []
+  },
+  "IN06": {
+    "field_id": "IN06",
+    "label": "Longitud de cada ala solar [m]",
+    "short": "Extensión de cada panel desde el bus en el modelo de dos alas simétricas en ±Y. Interviene en dimensiones y distancia al centro.",
+    "aliases": []
+  },
+  "IN07": {
+    "field_id": "IN07",
+    "label": "Anchura de cada ala solar [m]",
+    "short": "Segunda dimensión del panel rectangular usada por el modelo geométrico y la estimación rígida.",
+    "aliases": []
+  },
+  "IN08": {
+    "field_id": "IN08",
+    "label": "Espesor de panel [m]",
+    "short": "Espesor utilizado por el modelo de panel solar. Preservar el valor del proyecto; actualmente la UI lo sustituye por 0,02 m en cualquier aplicación del formulario.",
+    "aliases": []
+  },
+  "IN09": {
+    "field_id": "IN09",
+    "label": "Masa total de alas [% de nave]",
+    "short": "Porcentaje de masa total asignado conjuntamente a las dos alas solares. El modelo reparte esa masa entre ambas; no es el porcentaje por ala.",
+    "aliases": []
+  },
+  "IN10": {
+    "field_id": "IN10",
+    "label": "Diámetro de abertura payload [m]",
+    "short": "Dimensión geométrica de la abertura del modelo visible. El estimador actual de inercia no añade una masa independiente del payload con este dato.",
+    "aliases": []
+  },
+  "IN11": {
+    "field_id": "IN11",
+    "label": "Longitud del baffle [m]",
+    "short": "Longitud visual del tubo o parasol del payload. No define campo de visión ni una respuesta óptica, y no añade masa al estimador actual.",
+    "aliases": []
+  },
+  "IN12": {
+    "field_id": "IN12",
+    "label": "Eje del payload en la geometría",
+    "short": "Dirección del payload en la geometría. Debe distinguirse o vincularse explícitamente al eje físico de apuntamiento; preservar el valor cargado.",
+    "aliases": []
+  },
+  "IN13": {
+    "field_id": "IN13",
+    "label": "Ixx [kg·m²]",
+    "short": "Término diagonal del tensor de inercia referido a X del cuerpo. Se usa en el cálculo de torque cuando la fuente de inercia es Manual.",
+    "aliases": []
+  },
+  "IN14": {
+    "field_id": "IN14",
+    "label": "Iyy [kg·m²]",
+    "short": "Término diagonal del tensor de inercia referido a Y del cuerpo. La matriz completa debe ser simétrica y definida positiva.",
+    "aliases": []
+  },
+  "IN15": {
+    "field_id": "IN15",
+    "label": "Izz [kg·m²]",
+    "short": "Término diagonal del tensor de inercia referido a Z del cuerpo. No se deduce de la masa introducida cuando se usa inercia manual.",
+    "aliases": []
+  },
+  "IN16": {
+    "field_id": "IN16",
+    "label": "Ixy = Iyx [kg·m²]",
+    "short": "Entrada cruzada XY que se inserta directamente, con su signo, en la matriz simétrica. Verifica la convención de signo de tu fuente de datos.",
+    "aliases": []
+  },
+  "IN17": {
+    "field_id": "IN17",
+    "label": "Ixz = Izx [kg·m²]",
+    "short": "Entrada cruzada XZ del tensor en ejes del cuerpo. Un valor demasiado grande puede hacer que la matriz deje de ser físicamente admisible.",
+    "aliases": []
+  },
+  "IN18": {
+    "field_id": "IN18",
+    "label": "Iyz = Izy [kg·m²]",
+    "short": "Entrada cruzada YZ insertada directamente en la matriz. No cambia al ocultar los parámetros avanzados.",
+    "aliases": []
+  },
+  "IN19": {
+    "field_id": "IN19",
+    "label": "Copiar estimación a matriz manual",
+    "short": "Sustituye los seis valores manuales por la estimación actual, incluidos términos cruzados nulos. Mostrar qué cambiará; copiar no debe confundirse con cambiar la fuente activa.",
+    "aliases": []
+  },
+  "IN20": {
+    "field_id": "IN20",
+    "label": "Inercia efectiva [kg·m²]",
+    "short": "Matriz que realmente se usa en este análisis, con fuente Manual o Geometría. Es distinta de una estimación mostrada mientras está activa la fuente manual.",
+    "aliases": []
+  },
+  "RW01": {
+    "field_id": "RW01",
+    "label": "Nombre de la rueda",
+    "short": "Identifica la rueda en gráficas, márgenes e incidencias. Mantener una identidad estable aunque se renombre o reordene.",
+    "aliases": []
+  },
+  "RW02": {
+    "field_id": "RW02",
+    "label": "Eje de giro · X",
+    "short": "Componente X de la dirección positiva del eje de rueda en coordenadas del cuerpo. Es adimensional; se normaliza junto a Y y Z.",
+    "aliases": []
+  },
+  "RW03": {
+    "field_id": "RW03",
+    "label": "Eje de giro · Y",
+    "short": "Componente Y del eje de rueda en el cuerpo. Las tres componentes deben formar un vector finito y no nulo.",
+    "aliases": []
+  },
+  "RW04": {
+    "field_id": "RW04",
+    "label": "Eje de giro · Z",
+    "short": "Componente Z del eje de rueda en el cuerpo. Cambiar el eje modifica la capacidad y reparto de torque del conjunto.",
+    "aliases": []
+  },
+  "RW05": {
+    "field_id": "RW05",
+    "label": "Torque máximo nominal [N·m]",
+    "short": "Magnitud máxima nominal de torque de la rueda. La capacidad efectiva es este valor multiplicado por el factor de reducción.",
+    "aliases": []
+  },
+  "RW06": {
+    "field_id": "RW06",
+    "label": "Momento angular máximo [N·m·s]",
+    "short": "Magnitud máxima de momento almacenado permitida para esta rueda. Superarla indica saturación de momento según la política configurada.",
+    "aliases": []
+  },
+  "RW07": {
+    "field_id": "RW07",
+    "label": "Velocidad máxima [rpm]",
+    "short": "Magnitud máxima de giro de la rueda. El cálculo relaciona velocidad y momento con la inercia del rotor.",
+    "aliases": []
+  },
+  "RW08": {
+    "field_id": "RW08",
+    "label": "Inercia del rotor [kg·m²]",
+    "short": "Inercia de la rueda alrededor de su eje de giro. Convierte velocidad en momento mediante H = I·Ω; no es la inercia de la nave.",
+    "aliases": []
+  },
+  "RW09": {
+    "field_id": "RW09",
+    "label": "Velocidad inicial con signo [rpm]",
+    "short": "Velocidad al inicio del análisis respecto al eje positivo configurado. Su signo fija el sentido del momento angular inicial.",
+    "aliases": []
+  },
+  "RW10": {
+    "field_id": "RW10",
+    "label": "Rueda operativa",
+    "short": "Incluye la rueda en el reparto de torque. Desactivarla permite analizar su indisponibilidad y puede reducir rango o redundancia del conjunto.",
+    "aliases": []
+  },
+  "RW11": {
+    "field_id": "RW11",
+    "label": "Factor de capacidad de torque",
+    "short": "Multiplica el torque nominal para obtener la capacidad efectiva. Es adimensional; 1 significa capacidad nominal. No es un porcentaje de margen restante.",
+    "aliases": []
+  },
+  "RW12": {
+    "field_id": "RW12",
+    "label": "Peso en reparto de torque",
+    "short": "Penalización relativa de uso en la solución de reparto ponderado. Un peso mayor tiende a reducir carga en esa rueda; debe ser positivo.",
+    "aliases": []
+  },
+  "RW13": {
+    "field_id": "RW13",
+    "label": "Potencia de rueda en reposo [W]",
+    "short": "Contribución constante de potencia de esta rueda cuando está habilitada en el modelo de potencia preliminar.",
+    "aliases": []
+  },
+  "RW14": {
+    "field_id": "RW14",
+    "label": "Coeficiente de potencia por giro [W/rpm]",
+    "short": "Potencia añadida por unidad de magnitud de velocidad del rotor. Es un coeficiente lineal empírico, no un modelo eléctrico completo.",
+    "aliases": []
+  },
+  "RW15": {
+    "field_id": "RW15",
+    "label": "Coeficiente de potencia por torque [W/(N·m)]",
+    "short": "Potencia añadida por unidad de magnitud de torque asignado. Debe proceder del modelo preliminar elegido por el usuario.",
+    "aliases": []
+  },
+  "RW16": {
+    "field_id": "RW16",
+    "label": "Velocidad mínima legacy [rpm]",
+    "short": "Valor persistido que no es comprobado por la validación/dinámica actual. No mostrarlo como banda prohibida efectiva hasta implementar su contrato.",
+    "aliases": []
+  },
+  "RW17": {
+    "field_id": "RW17",
+    "label": "Inclinación de pirámide [°]",
+    "short": "Ángulo utilizado para generar una configuración piramidal si se conecta al generador. No modifica ejes ya editados solo por cambiar el valor persistido.",
+    "aliases": []
+  },
+  "RW18": {
+    "field_id": "RW18",
+    "label": "Margen de dimensionamiento [%]",
+    "short": "Incremento aplicado al pico requerido para mostrar una capacidad sugerida. No cambia la capacidad real de las ruedas ni el umbral de avisos.",
+    "aliases": []
+  },
+  "RW19": {
+    "field_id": "RW19",
+    "label": "Sustituir por 3 ruedas ortogonales",
+    "short": "Reemplaza la configuración de ruedas por el ejemplo de tres ejes ortogonales. Revisar las capacidades genéricas y permitir deshacer.",
+    "aliases": []
+  },
+  "RW20": {
+    "field_id": "RW20",
+    "label": "Sustituir por 4 ruedas en pirámide",
+    "short": "Reemplaza las ruedas por una configuración piramidal genérica. No son datos cualificados de un fabricante.",
+    "aliases": []
+  },
+  "RW21": {
+    "field_id": "RW21",
+    "label": "Importar modelo de rueda",
+    "short": "Lee capacidades de modelos CSV/JSON y añade ruedas. Revisar el eje asignado y los límites importados antes de calcular.",
+    "aliases": []
+  },
+  "DY01": {
+    "field_id": "DY01",
+    "label": "Añadir torque perturbador",
+    "short": "Añade a la demanda de la nave un término constante y otro sinusoidal configurados. No estima automáticamente perturbaciones ambientales de una órbita.",
+    "aliases": []
+  },
+  "DY02": {
+    "field_id": "DY02",
+    "label": "Torque constante X [N·m]",
+    "short": "Componente constante del torque perturbador en X del cuerpo, añadida al torque requerido por la maniobra.",
+    "aliases": []
+  },
+  "DY03": {
+    "field_id": "DY03",
+    "label": "Torque constante Y [N·m]",
+    "short": "Componente constante del torque perturbador en Y del cuerpo. Su signo se refiere a los ejes físicos del modelo.",
+    "aliases": []
+  },
+  "DY04": {
+    "field_id": "DY04",
+    "label": "Torque constante Z [N·m]",
+    "short": "Componente constante del torque perturbador en Z del cuerpo. Se aplica durante el análisis cuando el modelo está habilitado.",
+    "aliases": []
+  },
+  "DY05": {
+    "field_id": "DY05",
+    "label": "Amplitud sinusoidal X [N·m]",
+    "short": "Coeficiente de la perturbación sinusoidal en X. Comparte período y fase con las otras componentes del modelo.",
+    "aliases": []
+  },
+  "DY06": {
+    "field_id": "DY06",
+    "label": "Amplitud sinusoidal Y [N·m]",
+    "short": "Coeficiente de la perturbación sinusoidal en Y, añadido al sesgo constante de ese eje.",
+    "aliases": []
+  },
+  "DY07": {
+    "field_id": "DY07",
+    "label": "Amplitud sinusoidal Z [N·m]",
+    "short": "Coeficiente de la perturbación sinusoidal en Z. Una amplitud cero elimina solo este término del eje.",
+    "aliases": []
+  },
+  "DY08": {
+    "field_id": "DY08",
+    "label": "Período de perturbación [s]",
+    "short": "Tiempo de repetición de la carga sinusoidal. Debe ser positivo; no define el período orbital ni el del scan.",
+    "aliases": []
+  },
+  "DY09": {
+    "field_id": "DY09",
+    "label": "Fase de perturbación [°]",
+    "short": "Desplazamiento inicial del seno del torque perturbador respecto a t = 0. No es fase del patrón de actitud.",
+    "aliases": []
+  },
+  "DS01": {
+    "field_id": "DS01",
+    "label": "Modelar descarga externa de momento",
+    "short": "Activa un modelo preliminar de reducción del momento almacenado. No calcula el actuador externo ni una ley de control cerrada.",
+    "aliases": []
+  },
+  "DS02": {
+    "field_id": "DS02",
+    "label": "Umbral de descarga [% de Hmáx]",
+    "short": "Fracción de la capacidad de momento que dispara la descarga de una rueda. Debe superar el objetivo y no exceder el 100%.",
+    "aliases": []
+  },
+  "DS03": {
+    "field_id": "DS03",
+    "label": "Objetivo tras descarga [% de Hmáx]",
+    "short": "Magnitud objetivo del momento tras descargar, como porcentaje de su capacidad. Debe ser inferior al umbral de activación.",
+    "aliases": []
+  },
+  "DS04": {
+    "field_id": "DS04",
+    "label": "Tasa de descarga [N·m·s/s]",
+    "short": "Magnitud de cambio de momento por segundo aplicada por el modelo externo. Es dimensionalmente un torque; no es impulso acumulado.",
+    "aliases": []
+  },
+  "DS05": {
+    "field_id": "DS05",
+    "label": "Duración máxima de descarga [s]",
+    "short": "Tiempo máximo de una activación del modelo de descarga; puede finalizar antes si se alcanza el objetivo.",
+    "aliases": []
+  },
+  "DS06": {
+    "field_id": "DS06",
+    "label": "Espera entre descargas [s]",
+    "short": "Tiempo durante el que una rueda no vuelve a activar una descarga después de terminar la anterior.",
+    "aliases": []
+  },
+  "DY10": {
+    "field_id": "DY10",
+    "label": "Umbral de margen restante [%]",
+    "short": "Genera aviso cuando el margen restante cae por debajo de este porcentaje. 20% corresponde a estar por encima de aproximadamente el 80% de un límite.",
+    "aliases": []
+  },
+  "DY11": {
+    "field_id": "DY11",
+    "label": "Bloquear exportación por exceso de actuadores",
+    "short": "Decide si exceder límites de ruedas se trata como error bloqueante de exportación. Desactivarlo no convierte el perfil en físicamente factible.",
+    "aliases": []
+  },
+  "SE01": {
+    "field_id": "SE01",
+    "label": "Criterio de estabilización",
+    "short": "Evalúa estabilidad por espera fija tras eventos o por umbrales de velocidad/aceleración. No añade un Hold ni modifica la trayectoria ordenada.",
+    "aliases": []
+  },
+  "SE02": {
+    "field_id": "SE02",
+    "label": "Espera de estabilización [s]",
+    "short": "Intervalo marcado como no estable tras los eventos previstos por el modelo fijo, como fin de maniobra o inversión de scan. No garantiza asentamiento de un controlador real.",
+    "aliases": []
+  },
+  "SE03": {
+    "field_id": "SE03",
+    "label": "Umbral de velocidad estable [°/s]",
+    "short": "Máxima norma de velocidad física aceptada para considerar estabilidad en modo por umbrales. Debe cumplirse junto al umbral de aceleración.",
+    "aliases": []
+  },
+  "SE04": {
+    "field_id": "SE04",
+    "label": "Umbral de aceleración estable [°/s²]",
+    "short": "Máxima norma de aceleración física aceptada para el estado estable. No modifica el límite local del perfil de movimiento.",
+    "aliases": []
+  },
+  "SE05": {
+    "field_id": "SE05",
+    "label": "Tiempo continuo bajo umbrales [s]",
+    "short": "Tiempo durante el que deben mantenerse las condiciones de estabilidad antes de marcar el estado como estable. Una interrupción reinicia la espera.",
+    "aliases": []
+  },
+  "PL01": {
+    "field_id": "PL01",
+    "label": "Evaluar restricciones de payload",
+    "short": "Comprueba si la actitud satisface las condiciones de operación del payload. Al desactivarlo, indicar que su usabilidad no se ha evaluado.",
+    "aliases": []
+  },
+  "PL02": {
+    "field_id": "PL02",
+    "label": "Desviación máxima del apuntamiento nominal [°]",
+    "short": "Máximo ángulo permitido entre el eje óptico rotado y su dirección nominal de referencia. Solo denominarlo off-nadir si esa referencia representa realmente el nadir.",
+    "aliases": []
+  },
+  "PL03": {
+    "field_id": "PL03",
+    "label": "Velocidad máxima para uso [°/s]",
+    "short": "Máxima norma de velocidad física aceptada para considerar utilizable el payload. Es independiente del límite global de la nave.",
+    "aliases": []
+  },
+  "PL04": {
+    "field_id": "PL04",
+    "label": "Aceleración máxima para uso [°/s²]",
+    "short": "Máxima norma de aceleración física compatible con el uso del payload según este modelo preliminar.",
+    "aliases": []
+  },
+  "PL05": {
+    "field_id": "PL05",
+    "label": "Jitter máximo para uso [arcsec]",
+    "short": "Máximo jitter del proxy aceptado por el payload. No es una certificación de estabilidad óptica ni el RSS total del presupuesto de pointing.",
+    "aliases": []
+  },
+  "PL06": {
+    "field_id": "PL06",
+    "label": "Duración mínima de ventana útil [s]",
+    "short": "Duración mínima al identificar ventanas utilizables; también determina la espera previa cuando se exige permanencia. Explicar ambos efectos del parámetro compartido.",
+    "aliases": []
+  },
+  "PL07": {
+    "field_id": "PL07",
+    "label": "Exigir permanencia antes de uso",
+    "short": "Retrasa el uso hasta mantener la condición usable durante el tiempo mínimo. Evalúa una condición; no crea dwell en un scan ni Hold en el programa.",
+    "aliases": []
+  },
+  "PL08": {
+    "field_id": "PL08",
+    "label": "Tiempo de exposición [s]",
+    "short": "Duración que debe caber dentro de una ventana compatible para permitir el inicio de exposición. No programa automáticamente una adquisición real.",
+    "aliases": []
+  },
+  "PL09": {
+    "field_id": "PL09",
+    "label": "Velocidad máxima en exposición [°/s]",
+    "short": "Umbral de norma de velocidad aplicado a la condición de exposición, además de los límites generales de usabilidad.",
+    "aliases": []
+  },
+  "PL10": {
+    "field_id": "PL10",
+    "label": "Aceleración máxima en exposición [°/s²]",
+    "short": "Umbral de norma de aceleración para permitir exposición. Puede ser más estricto que el de utilización general.",
+    "aliases": []
+  },
+  "PO01": {
+    "field_id": "PO01",
+    "label": "Contribución del sensor estelar [arcsec]",
+    "short": "Término angular del sensor estelar en el presupuesto preliminar de conocimiento de actitud. Se combina por raíz de suma de cuadrados.",
+    "aliases": []
+  },
+  "PO02": {
+    "field_id": "PO02",
+    "label": "Contribución del giróscopo [arcsec]",
+    "short": "Término angular agregado del giróscopo para el presupuesto RSS. No se introduce una deriva en °/h ni se simula su integración temporal.",
+    "aliases": []
+  },
+  "PO03": {
+    "field_id": "PO03",
+    "label": "Error de control [arcsec]",
+    "short": "Contribución de error de control asumida para el presupuesto. No procede de simular un controlador.",
+    "aliases": []
+  },
+  "PO04": {
+    "field_id": "PO04",
+    "label": "Error de alineación [arcsec]",
+    "short": "Incertidumbre angular de alineación en el presupuesto. Es distinta de los offsets visuales de la malla 3D.",
+    "aliases": []
+  },
+  "PO05": {
+    "field_id": "PO05",
+    "label": "Contribución termoelástica [arcsec]",
+    "short": "Error angular termoelástico supuesto, agregado al RSS. No activa un modelo térmico o flexible de la nave.",
+    "aliases": []
+  },
+  "PO06": {
+    "field_id": "PO06",
+    "label": "Jitter RMS del presupuesto [arcsec]",
+    "short": "Término de estabilidad del presupuesto de pointing. Es independiente del jitter temporal calculado a partir de velocidad y torque de ruedas.",
+    "aliases": []
+  },
+  "PO07": {
+    "field_id": "PO07",
+    "label": "Otros términos RSS [arcsec]",
+    "short": "Contribuciones adicionales que se suman cuadráticamente al error de conocimiento. Identificar cada fuente y mantener una convención estadística coherente.",
+    "aliases": []
+  },
+  "JI01": {
+    "field_id": "JI01",
+    "label": "Jitter dependiente de ruedas",
+    "short": "Añade contribuciones por velocidad y torque normalizados al jitter base. Al desactivarlo, el código actual conserva el jitter base constante.",
+    "aliases": []
+  },
+  "JI02": {
+    "field_id": "JI02",
+    "label": "Jitter base [arcsec]",
+    "short": "Valor constante del proxy de jitter. También se utiliza cuando la dependencia de ruedas está desactivada.",
+    "aliases": []
+  },
+  "JI03": {
+    "field_id": "JI03",
+    "label": "Sensibilidad a velocidad normalizada [arcsec]",
+    "short": "Jitter añadido al alcanzar una fracción unitaria de la velocidad límite de la rueda más exigida. El factor multiplicado es adimensional.",
+    "aliases": []
+  },
+  "JI04": {
+    "field_id": "JI04",
+    "label": "Sensibilidad a torque normalizado [arcsec]",
+    "short": "Jitter añadido al alcanzar una fracción unitaria del torque efectivo límite de la rueda más exigida. No tiene unidades arcsec/(N·m).",
+    "aliases": []
+  },
+  "PW01": {
+    "field_id": "PW01",
+    "label": "Evaluar potencia preliminar",
+    "short": "Calcula consumo con términos constantes y coeficientes de ruedas/payload. Desactivado significa no evaluado; no afirmar consumo físico cero.",
+    "aliases": []
+  },
+  "PW02": {
+    "field_id": "PW02",
+    "label": "Potencia base de nave [W]",
+    "short": "Consumo constante al que el modelo suma ruedas y payload. Evita incluir esas contribuciones dos veces en este valor.",
+    "aliases": []
+  },
+  "PW03": {
+    "field_id": "PW03",
+    "label": "Potencia payload no estable/inactivo [W]",
+    "short": "Término utilizado cuando el modelo no marca payload activo ni estable. El estado actual procede de la lógica de usabilidad, no de una orden eléctrica real.",
+    "aliases": []
+  },
+  "PW04": {
+    "field_id": "PW04",
+    "label": "Potencia payload en espera [W]",
+    "short": "Término usado cuando hay estabilidad y no hay estado activo de payload en el modelo.",
+    "aliases": []
+  },
+  "PW05": {
+    "field_id": "PW05",
+    "label": "Potencia payload activo [W]",
+    "short": "Término usado cuando se permite el estado activo según la lógica preliminar de exposición. No representa una lista de adquisiciones comandadas.",
+    "aliases": []
+  },
+  "MC01": {
+    "field_id": "MC01",
+    "label": "Número de realizaciones",
+    "short": "Cantidad de análisis con parámetros perturbados: 10, 50, 100, 500 o 1000 en la versión actual. Afecta al tamaño de la muestra estadística.",
+    "aliases": []
+  },
+  "MC02": {
+    "field_id": "MC02",
+    "label": "Semilla aleatoria",
+    "short": "Inicializa el generador aleatorio para reproducir el estudio con la misma configuración y versión del cálculo. No tiene unidades físicas.",
+    "aliases": []
+  },
+  "MC03": {
+    "field_id": "MC03",
+    "label": "Variables con incertidumbre",
+    "short": "Parámetros que se perturban en cada realización. Los no seleccionados permanecen iguales; la trayectoria de actitud actual se reutiliza.",
+    "aliases": []
+  },
+  "MC04": {
+    "field_id": "MC04",
+    "label": "Distribución de [variable]",
+    "short": "Fija conserva el valor; normal aplica variación multiplicativa gaussiana; uniforme aplica variación multiplicativa dentro de un intervalo simétrico.",
+    "aliases": []
+  },
+  "MC05": {
+    "field_id": "MC05",
+    "label": "Dispersión de [variable] [%]",
+    "short": "En normal es la desviación estándar relativa; en uniforme es la semiamplitud relativa del intervalo. No es un intervalo de confianza del resultado.",
+    "aliases": []
+  },
+  "MC06": {
+    "field_id": "MC06",
+    "label": "Incertidumbre de Ixx [%]",
+    "short": "Perturba Ixx efectivo, manual o estimado por geometría, sin modificar el proyecto nominal. Normal: desviación estándar relativa; uniforme: semiamplitud relativa.",
+    "aliases": []
+  },
+  "MC07": {
+    "field_id": "MC07",
+    "label": "Incertidumbre de Iyy [%]",
+    "short": "Perturba Iyy efectivo; no cambia geometría ni masa nominal. Su dispersión es relativa al tensor efectivo base.",
+    "aliases": []
+  },
+  "MC08": {
+    "field_id": "MC08",
+    "label": "Incertidumbre de Izz [%]",
+    "short": "Perturba Izz efectivo. Las muestras físicamente inválidas se contabilizan como FAIL, sin métricas numéricas válidas.",
+    "aliases": []
+  },
+  "MC09": {
+    "field_id": "MC09",
+    "label": "Incertidumbre de velocidad inicial RW [%]",
+    "short": "Multiplica la velocidad inicial de cada rueda por su factor aleatorio. Si el valor inicial es cero, esta perturbación multiplicativa seguirá dando cero.",
+    "aliases": []
+  },
+  "MC10": {
+    "field_id": "MC10",
+    "label": "Incertidumbre de capacidad de torque [%]",
+    "short": "Perturba el torque nominal de cada rueda. No modifica la orientación de sus ejes ni su peso de reparto.",
+    "aliases": []
+  },
+  "MC11": {
+    "field_id": "MC11",
+    "label": "Incertidumbre de inercia del rotor [%]",
+    "short": "Perturba la inercia de cada rueda y, por tanto, la relación entre velocidad y momento almacenado.",
+    "aliases": []
+  },
+  "MC12": {
+    "field_id": "MC12",
+    "label": "Incertidumbre del torque perturbador [%]",
+    "short": "Aplica un factor común al sesgo y amplitudes de perturbación por realización. Si la perturbación está desactivada, no cambia la carga efectiva.",
+    "aliases": []
+  },
+  "MC13": {
+    "field_id": "MC13",
+    "label": "Incertidumbre de umbrales de estabilidad [%]",
+    "short": "Perturba juntos los umbrales de velocidad y aceleración. No cambia el tiempo fijo ni la ventana estable; solo tiene efecto en modo por umbrales.",
+    "aliases": []
+  },
+  "MC14": {
+    "field_id": "MC14",
+    "label": "Incertidumbre de términos pointing [%]",
+    "short": "Escala los términos RSS principales del presupuesto. No modifica el jitter temporal de ruedas ni necesariamente las clasificaciones actuales del estudio.",
+    "aliases": []
+  },
+  "MC15": {
+    "field_id": "MC15",
+    "label": "Fracción PASS / WARNING / FAIL [%]",
+    "short": "Proporción de realizaciones según las reglas de clasificación implementadas. Diferenciar fallo de configuración de una realización que excede un límite físico.",
+    "aliases": []
+  },
+  "MC16": {
+    "field_id": "MC16",
+    "label": "Percentiles P5 / P50 / P95",
+    "short": "Valores bajo los que cae aproximadamente el 5%, 50% y 95% de resultados válidos. P50 es la mediana; no duplicarla en otra columna sin motivo.",
+    "aliases": []
+  },
+  "OP01": {
+    "field_id": "OP01",
+    "label": "Objetivo del estudio",
+    "short": "Busca duración mínima de Slew, velocidad máxima de Scan o número máximo de ciclos, sujeto a los criterios que implementa el optimizador.",
+    "aliases": []
+  },
+  "OP02": {
+    "field_id": "OP02",
+    "label": "Segmento a optimizar",
+    "short": "Identifica la maniobra que se modificará. Mostrar nombre, ID y tipo; no seleccionar silenciosamente la primera maniobra elegible.",
+    "aliases": []
+  },
+  "OP03": {
+    "field_id": "OP03",
+    "label": "Valor antes / propuesto [unidad]",
+    "short": "Compara el parámetro original y el candidato de la revisión analizada. Incluir segundos, °/s o ciclos según objetivo.",
+    "aliases": []
+  },
+  "OP04": {
+    "field_id": "OP04",
+    "label": "Restricción limitante",
+    "short": "Requisito con menor margen según el análisis del candidato. Permite abrir su gráfica e instante relevante.",
+    "aliases": []
+  },
+  "OP05": {
+    "field_id": "OP05",
+    "label": "Revisiones de origen y actual",
+    "short": "Permite comprobar que la propuesta corresponde al proyecto que estás editando. Un resultado de otra revisión no se aplica automáticamente.",
+    "aliases": []
+  },
+  "OP06": {
+    "field_id": "OP06",
+    "label": "Aplicar cambios propuestos",
+    "short": "Aplica la diferencia revisada del estudio a su proyecto de origen. No debe sustituir otros cambios ni un proyecto distinto.",
+    "aliases": []
+  },
+  "ST01": {
+    "field_id": "ST01",
+    "label": "Cancelar estudio",
+    "short": "Descarta la ejecución pendiente para la interfaz. Explicar si el trabajo de cálculo ya iniciado continúa en segundo plano hasta terminar.",
+    "aliases": []
+  },
+  "EX01": {
+    "field_id": "EX01",
+    "label": "Ejes STK efectivos / personalizados",
+    "short": "Declaración de ejes para VVLH o Custom, por ejemplo AWB VVLH. No se aplica como override a J2000/ICRF/Fixed en el adaptador actual.",
+    "aliases": []
+  },
+  "EX02": {
+    "field_id": "EX02",
+    "label": "Interpolación del archivo",
+    "short": "Método declarado en el archivo STK. La versión actual admite Lagrange; no es el Slerp usado para animar el visor.",
+    "aliases": []
+  },
+  "EX03": {
+    "field_id": "EX03",
+    "label": "Orden de interpolación",
+    "short": "Orden Lagrange declarado para STK, entre 1 y 20. Cambiarlo no vuelve a calcular el perfil ni garantiza mejor reconstrucción de cada maniobra.",
+    "aliases": []
+  },
+  "EX04": {
+    "field_id": "EX04",
+    "label": "Formato STK",
+    "short": "Salida actual: AttitudeTimeQuaternions. Cada muestra contiene tiempo y quaternion de referencia a cuerpo, con componente escalar al final.",
+    "aliases": []
+  },
+  "EX05": {
+    "field_id": "EX05",
+    "label": "Archivo de salida",
+    "short": "Ruta donde se guardará la revisión calculada indicada. Confirmar reemplazo si el archivo ya existe; cancelar conserva el proyecto.",
+    "aliases": []
+  },
+  "EX06": {
+    "field_id": "EX06",
+    "label": "Tipo de salida",
+    "short": "STK .a contiene actitud; CSV facilita revisar series; JSON/Markdown resumen el análisis disponible. Mostrar qué ámbitos se incluyen y su revisión.",
+    "aliases": []
+  },
+  "EX07": {
+    "field_id": "EX07",
+    "label": "Ruta del satélite en STK",
+    "short": "Objeto de la sesión STK que recibirá el archivo, por ejemplo /Satellite/Satellite1. Solo afecta a la acción de enviar a STK.",
+    "aliases": []
+  },
+  "EX08": {
+    "field_id": "EX08",
+    "label": "Número de muestras",
+    "short": "Cantidad real de filas exportadas. Puede superar duración/paso + 1 porque se incluyen fronteras exactas de maniobra.",
+    "aliases": []
+  },
+  "EX09": {
+    "field_id": "EX09",
+    "label": "Error de norma de quaternion",
+    "short": "Máxima diferencia entre la norma del quaternion y 1 en la solución. Es una verificación numérica local, no una validación completa de misión.",
+    "aliases": []
+  },
+  "EX10": {
+    "field_id": "EX10",
+    "label": "Intervalo exportado [s]",
+    "short": "Tiempo inicial y final de las muestras que se escribirán. Debe coincidir con la revisión de resultados indicada.",
+    "aliases": []
+  },
+  "EX11": {
+    "field_id": "EX11",
+    "label": "Estado de conexión STK",
+    "short": "Informa si la API y sesión necesarias para enviar el archivo están disponibles. La exportación local puede estar disponible aunque no haya conexión.",
+    "aliases": []
+  },
+  "EX12": {
+    "field_id": "EX12",
+    "label": "Revisión del resultado",
+    "short": "Versión concreta del proyecto con la que se calcularon las series. Si hay cambios pendientes, esa revisión no debe mostrarse como el resultado actual.",
+    "aliases": []
+  },
+  "VI01": {
+    "field_id": "VI01",
+    "label": "Tiempo de inspección [s]",
+    "short": "Instante que muestran el cursor y la vista 3D. Moverlo no modifica los tiempos ni parámetros de las maniobras.",
+    "aliases": []
+  },
+  "VI02": {
+    "field_id": "VI02",
+    "label": "Velocidad de reproducción [×]",
+    "short": "Multiplica el avance de la animación. 2× reproduce el programa más deprisa sin duplicar la velocidad física de la nave.",
+    "aliases": []
+  },
+  "VI03": {
+    "field_id": "VI03",
+    "label": "Repetir animación",
+    "short": "Vuelve al inicio al terminar la reproducción. No añade ciclos al programa ni altera el archivo exportado.",
+    "aliases": []
+  },
+  "VI04": {
+    "field_id": "VI04",
+    "label": "Reproducir / Pausar",
+    "short": "Inicia o pausa la animación del resultado calculado. Una pausa de reproducción no crea un segmento Hold.",
+    "aliases": []
+  },
+  "VI05": {
+    "field_id": "VI05",
+    "label": "Ir al inicio",
+    "short": "Sitúa el cursor en el inicio del intervalo analizado. No reinicia ni modifica los parámetros del proyecto.",
+    "aliases": []
+  },
+  "VI06": {
+    "field_id": "VI06",
+    "label": "Paso anterior / siguiente [s]",
+    "short": "Desplaza el cursor el incremento indicado. El incremento de inspección no es necesariamente el paso de muestreo.",
+    "aliases": []
+  },
+  "VI07": {
+    "field_id": "VI07",
+    "label": "Detener y volver al inicio",
+    "short": "Detiene la animación y coloca el cursor al principio. Mantiene la solución disponible para inspección.",
+    "aliases": []
+  },
+  "VI08": {
+    "field_id": "VI08",
+    "label": "Mostrar Roll o X físico",
+    "short": "Muestra la serie correspondiente en la gráfica activa. La etiqueta debe ser Roll para ángulo y p/X para velocidad física; no implica equivalencia entre ambas.",
+    "aliases": []
+  },
+  "VI09": {
+    "field_id": "VI09",
+    "label": "Mostrar Pitch o Y físico",
+    "short": "Muestra Pitch en ángulos o q/Y en series físicas. Ocultar la curva no desactiva el eje en el programa.",
+    "aliases": []
+  },
+  "VI10": {
+    "field_id": "VI10",
+    "label": "Mostrar Yaw o Z físico",
+    "short": "Muestra Yaw o r/Z según la magnitud. Cambia solo la representación, no las maniobras ni la validación.",
+    "aliases": []
+  },
+  "VI11": {
+    "field_id": "VI11",
+    "label": "Magnitud de velocidad",
+    "short": "Derivadas Euler muestra φ̇/θ̇/ψ̇; velocidad física muestra p/q/r. Son distintas cuando se combinan rotaciones.",
+    "aliases": []
+  },
+  "VI12": {
+    "field_id": "VI12",
+    "label": "Magnitud de aceleración",
+    "short": "Elige derivadas de los ángulos o aceleración física del cuerpo. La validación global usa la magnitud física configurada.",
+    "aliases": []
+  },
+  "VI13": {
+    "field_id": "VI13",
+    "label": "Serie física",
+    "short": "Selecciona velocidad, aceleración o jerk del cuerpo con sus unidades. El cursor temporal permanece sincronizado.",
+    "aliases": []
+  },
+  "VI14": {
+    "field_id": "VI14",
+    "label": "Ajustar al programa / selección",
+    "short": "Ajusta el intervalo visible de las gráficas al programa completo o al segmento seleccionado. No cambia duración ni muestreo.",
+    "aliases": []
+  },
+  "VI15": {
+    "field_id": "VI15",
+    "label": "Zoom y desplazamiento temporal",
+    "short": "Amplía o recorre la vista de tiempo para inspeccionar detalles. Siempre existe una alternativa numérica y una acción para restablecer la vista.",
+    "aliases": []
+  },
+  "VI16": {
+    "field_id": "VI16",
+    "label": "Modelo 3D de la nave",
+    "short": "Malla usada para visualizar la orientación. Cargarla no obtiene automáticamente masa, inercia ni propiedades físicas del modelo.",
+    "aliases": []
+  },
+  "VI17": {
+    "field_id": "VI17",
+    "label": "Alineación visual · Yaw [°]",
+    "short": "Offset de Yaw para alinear la malla con la nave representada. Es exclusivamente visual y no modifica la actitud exportada.",
+    "aliases": []
+  },
+  "VI18": {
+    "field_id": "VI18",
+    "label": "Alineación visual · Pitch [°]",
+    "short": "Offset visual de Pitch de la malla. Debe distinguirse del ángulo físico de la solución y del error de alineación del presupuesto pointing.",
+    "aliases": []
+  },
+  "VI19": {
+    "field_id": "VI19",
+    "label": "Alineación visual · Roll [°]",
+    "short": "Offset visual de Roll de la malla. No gira el programa ni cambia sus límites científicos.",
+    "aliases": []
+  },
+  "VI20": {
+    "field_id": "VI20",
+    "label": "Escala de vectores [×]",
+    "short": "Cambia el tamaño dibujado de flechas y ejes para hacerlos visibles. No representa torque, velocidad ni dimensiones físicas de la nave.",
+    "aliases": []
+  },
+  "VI21": {
+    "field_id": "VI21",
+    "label": "Ejes físicos del cuerpo",
+    "short": "Muestra X, Y y Z del cuerpo usados para describir las magnitudes físicas. La implementación debe separarlos de la alineación visual de una malla.",
+    "aliases": []
+  },
+  "VI22": {
+    "field_id": "VI22",
+    "label": "Ejes de referencia",
+    "short": "Muestra el marco respecto al que se expresa la actitud. El nombre VVLH solo corresponde cuando ese es el marco seleccionado; no se propaga una órbita en el visor.",
+    "aliases": []
+  },
+  "VI23": {
+    "field_id": "VI23",
+    "label": "Eje de apuntamiento",
+    "short": "Muestra la dirección óptica del payload configurada en el cuerpo y rotada con la actitud. No representa por sí sola una huella sobre el terreno.",
+    "aliases": []
+  },
+  "VI24": {
+    "field_id": "VI24",
+    "label": "Dirección nominal de referencia",
+    "short": "Muestra la dirección de referencia asumida por el visor. Rotular como nadir únicamente cuando corresponda a la convención y referencia efectivas.",
+    "aliases": []
+  },
+  "VI25": {
+    "field_id": "VI25",
+    "label": "Ejes de las ruedas",
+    "short": "Muestra la orientación de las ruedas habilitadas en ejes del cuerpo. La longitud de las flechas no indica su capacidad de torque.",
+    "aliases": []
+  },
+  "VI26": {
+    "field_id": "VI26",
+    "label": "Rejilla 3D",
+    "short": "Activa la rejilla auxiliar de la escena. No añade un modelo de terreno ni cambia la referencia de cálculo.",
+    "aliases": []
+  },
+  "VI27": {
+    "field_id": "VI27",
+    "label": "Vista isométrica",
+    "short": "Coloca la cámara en una vista oblicua de la nave. Cambia el punto de observación, no su orientación física.",
+    "aliases": []
+  },
+  "VI28": {
+    "field_id": "VI28",
+    "label": "Mirar a lo largo de +Z de referencia",
+    "short": "Coloca la cámara según el eje de referencia indicado. No llamarla vista nadir si el marco no corresponde al nadir.",
+    "aliases": []
+  },
+  "VI29": {
+    "field_id": "VI29",
+    "label": "Mirar a lo largo de +X de referencia",
+    "short": "Orienta la cámara según +X. La interpretación como dirección de velocidad depende del marco, no del nombre del botón.",
+    "aliases": []
+  },
+  "VI30": {
+    "field_id": "VI30",
+    "label": "Mirar a lo largo de +Y de referencia",
+    "short": "Orienta la cámara según +Y de referencia. No modifica Pitch ni los comandos de Y.",
+    "aliases": []
+  },
+  "VI31": {
+    "field_id": "VI31",
+    "label": "Vista según apuntamiento",
+    "short": "Mira según el eje óptico actual cuando esa función esté implementada. Si la cámara sigue siendo fija, usar el nombre literal de su dirección.",
+    "aliases": []
+  },
+  "VI32": {
+    "field_id": "VI32",
+    "label": "Restablecer cámara",
+    "short": "Vuelve a encuadrar la escena y la cámara inicial. No restablece la geometría ni la actitud del programa.",
+    "aliases": []
+  },
+  "VI33": {
+    "field_id": "VI33",
+    "label": "Mostrar vista 3D",
+    "short": "Abre una representación auxiliar de la orientación. Las gráficas, la cronología y las métricas siguen siendo la referencia del análisis.",
+    "aliases": []
+  },
+  "ME01": {
+    "field_id": "ME01",
+    "label": "Duración analizada [s]",
+    "short": "Intervalo cubierto por la solución actual. Puede diferir de la duración programada si hay un horizonte de análisis menor.",
+    "aliases": []
+  },
+  "ME02": {
+    "field_id": "ME02",
+    "label": "Pico ‖ω‖ [°/s]",
+    "short": "Máxima norma de velocidad angular física de la nave en el ámbito indicado. Pulsa para ir al instante del pico.",
+    "aliases": []
+  },
+  "ME03": {
+    "field_id": "ME03",
+    "label": "Pico ‖α‖ [°/s²]",
+    "short": "Máxima norma de aceleración física calculada en el ámbito indicado. No es necesariamente la aceleración local configurada en un perfil.",
+    "aliases": []
+  },
+  "ME04": {
+    "field_id": "ME04",
+    "label": "Máximos de valor absoluto R/P/Y [°]",
+    "short": "Picos de cada ángulo Euler en la referencia del proyecto. No representan una única magnitud de separación angular.",
+    "aliases": []
+  },
+  "ME05": {
+    "field_id": "ME05",
+    "label": "Margen mínimo de actuadores [%]",
+    "short": "Menor margen restante entre torque, velocidad y momento de las ruedas consideradas. Negativo indica exceso; identifica el recurso limitante.",
+    "aliases": []
+  },
+  "ME06": {
+    "field_id": "ME06",
+    "label": "Pico de torque requerido [N·m]",
+    "short": "Máxima norma del torque total solicitado, incluida la perturbación configurada. Es una demanda preliminar, no torque medido ni simulado por un controlador.",
+    "aliases": []
+  },
+  "ME07": {
+    "field_id": "ME07",
+    "label": "Pico de torque de rueda [N·m]",
+    "short": "Mayor magnitud de torque asignado entre ruedas habilitadas. El signo de reacción sobre la nave es opuesto al de torque de la rueda.",
+    "aliases": []
+  },
+  "ME08": {
+    "field_id": "ME08",
+    "label": "Pico de velocidad de rueda [rpm]",
+    "short": "Mayor magnitud de velocidad entre ruedas habilitadas, obtenida del momento y la inercia del rotor.",
+    "aliases": []
+  },
+  "ME09": {
+    "field_id": "ME09",
+    "label": "Pico de momento de rueda [N·m·s]",
+    "short": "Mayor magnitud de momento almacenado entre ruedas habilitadas durante el análisis.",
+    "aliases": []
+  },
+  "ME10": {
+    "field_id": "ME10",
+    "label": "Rango de asignación / 3",
+    "short": "Número de direcciones independientes de torque disponibles. Rango 3 es condición de control en tres ejes, pero no garantiza capacidad suficiente para cualquier demanda.",
+    "aliases": []
+  },
+  "ME11": {
+    "field_id": "ME11",
+    "label": "Condicionamiento",
+    "short": "Medida numérica de sensibilidad de la configuración de ejes. Un valor grande advierte geometría desfavorable; es adimensional.",
+    "aliases": []
+  },
+  "ME12": {
+    "field_id": "ME12",
+    "label": "Redundancia geométrica",
+    "short": "Diferencia entre ruedas habilitadas y rango de asignación. No equivale por sí sola a tolerancia garantizada a cualquier fallo.",
+    "aliases": []
+  },
+  "ME13": {
+    "field_id": "ME13",
+    "label": "Capacidad de torque por dirección [N·m]",
+    "short": "Soporte aproximado del conjunto de ruedas en cada eje positivo/negativo. Las capacidades por eje no pueden asumirse simultáneamente disponibles.",
+    "aliases": []
+  },
+  "ME14": {
+    "field_id": "ME14",
+    "label": "Saturación estimada por tendencia [s]",
+    "short": "Extrapolación basada en la tendencia media de momento. No es una predicción orbital completa; si no hay tendencia válida mostrar «Sin estimación».",
+    "aliases": []
+  },
+  "ME15": {
+    "field_id": "ME15",
+    "label": "Tiempo utilizable de payload [%]",
+    "short": "Fracción del intervalo que cumple las condiciones de usabilidad configuradas. No es la fracción de imágenes adquiridas realmente.",
+    "aliases": []
+  },
+  "ME16": {
+    "field_id": "ME16",
+    "label": "Tiempo utilizable [s]",
+    "short": "Duración acumulada de los intervalos utilizables del modelo, aplicando sus condiciones mínimas de ventana.",
+    "aliases": []
+  },
+  "ME17": {
+    "field_id": "ME17",
+    "label": "Ventana utilizable más larga [s]",
+    "short": "Mayor intervalo continuo utilizable según el análisis de payload. Permite comprobar si cabe la observación prevista.",
+    "aliases": []
+  },
+  "ME18": {
+    "field_id": "ME18",
+    "label": "Inicio de exposición permitido",
+    "short": "Instantes desde los que cabe una exposición completa bajo las restricciones configuradas. No significa que todo ese intervalo sea una exposición ejecutada.",
+    "aliases": []
+  },
+  "ME19": {
+    "field_id": "ME19",
+    "label": "Desviación nominal de apuntamiento [°]",
+    "short": "Ángulo entre el eje de payload rotado y su dirección nominal de referencia. Su interpretación como off-nadir requiere una referencia nadir válida.",
+    "aliases": []
+  },
+  "ME20": {
+    "field_id": "ME20",
+    "label": "Jitter del modelo preliminar [arcsec]",
+    "short": "Proxy temporal de jitter base y, si está activo, contribuciones de ruedas. No procede de un modelo flexible o de un sensor real.",
+    "aliases": []
+  },
+  "ME21": {
+    "field_id": "ME21",
+    "label": "Presupuesto de apuntado [arcsec]",
+    "short": "Conocimiento, control, estabilidad y error absoluto agregado por el modelo RSS. Mostrar las contribuciones y la convención estadística declarada.",
+    "aliases": []
+  },
+  "ME22": {
+    "field_id": "ME22",
+    "label": "Potencia media / pico [W]",
+    "short": "Consumo estimado según el modelo de potencia habilitado. Diferenciar media temporal y máximo; no mostrar cero como resultado cuando se omitió el análisis.",
+    "aliases": []
+  },
+  "ME23": {
+    "field_id": "ME23",
+    "label": "Energía consumida estimada [Wh]",
+    "short": "Integral temporal de la potencia del modelo. No es energía disponible, batería restante ni balance con generación solar.",
+    "aliases": []
+  },
+  "ME24": {
+    "field_id": "ME24",
+    "label": "Tiempo marcado no estable [%]",
+    "short": "Fracción del intervalo que no cumple el criterio de estabilidad seleccionado. No es porcentaje de error angular.",
+    "aliases": []
+  },
+  "ME25": {
+    "field_id": "ME25",
+    "label": "Tiempo con descarga activa [%]",
+    "short": "Fracción del intervalo durante la que el modelo de descarga externa está activo en alguna rueda.",
+    "aliases": []
+  },
+  "ME26": {
+    "field_id": "ME26",
+    "label": "Capacidad sugerida con margen",
+    "short": "Pico requerido multiplicado por el margen elegido. Es una guía preliminar de dimensionamiento, no selección cualificada de hardware.",
+    "aliases": []
+  },
+  "ME27": {
+    "field_id": "ME27",
+    "label": "Estado de validación",
+    "short": "Resultado de las comprobaciones del ámbito y revisión indicados. «Sin incidencias detectadas» no acredita requisitos que no se hayan evaluado.",
+    "aliases": []
+  }
+}

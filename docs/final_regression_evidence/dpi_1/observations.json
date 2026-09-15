@@ -1,0 +1,855 @@
+{
+  "platform": "windows",
+  "sizes": [
+    {
+      "requested": [
+        1366,
+        768
+      ],
+      "actual": [
+        1366,
+        768
+      ],
+      "dpr": 1.0,
+      "mode": 0,
+      "screenshot": "1366x768_mode0.png",
+      "plots": [
+        763,
+        348
+      ],
+      "viewer": [
+        251,
+        471
+      ],
+      "timeline": [
+        1346,
+        88
+      ]
+    },
+    {
+      "requested": [
+        1366,
+        768
+      ],
+      "actual": [
+        1366,
+        768
+      ],
+      "dpr": 1.0,
+      "mode": 1,
+      "screenshot": "1366x768_mode1.png",
+      "plots": [
+        709,
+        348
+      ],
+      "viewer": [
+        300,
+        471
+      ],
+      "timeline": [
+        1346,
+        88
+      ]
+    },
+    {
+      "requested": [
+        1920,
+        1080
+      ],
+      "actual": [
+        1920,
+        1080
+      ],
+      "dpr": 1.0,
+      "mode": 0,
+      "screenshot": "1920x1080_mode0.png",
+      "plots": [
+        1077,
+        660
+      ],
+      "viewer": [
+        355,
+        783
+      ],
+      "timeline": [
+        1900,
+        88
+      ]
+    },
+    {
+      "requested": [
+        1920,
+        1080
+      ],
+      "actual": [
+        1920,
+        1080
+      ],
+      "dpr": 1.0,
+      "mode": 1,
+      "screenshot": "1920x1080_mode1.png",
+      "plots": [
+        1001,
+        660
+      ],
+      "viewer": [
+        423,
+        783
+      ],
+      "timeline": [
+        1900,
+        88
+      ]
+    },
+    {
+      "requested": [
+        1100,
+        700
+      ],
+      "actual": [
+        1100,
+        700
+      ],
+      "dpr": 1.0,
+      "mode": 0,
+      "screenshot": "1100x700_mode0.png",
+      "plots": [
+        612,
+        280
+      ],
+      "viewer": [
+        202,
+        403
+      ],
+      "timeline": [
+        1080,
+        88
+      ]
+    },
+    {
+      "requested": [
+        1100,
+        700
+      ],
+      "actual": [
+        1100,
+        700
+      ],
+      "dpr": 1.0,
+      "mode": 1,
+      "screenshot": "1100x700_mode1.png",
+      "plots": [
+        569,
+        280
+      ],
+      "viewer": [
+        240,
+        403
+      ],
+      "timeline": [
+        1080,
+        88
+      ]
+    }
+  ],
+  "workflows": {
+    "A": {
+      "export_bytes": 334177,
+      "preset": "Realistic Pendulum (Roll ±30° S-Curve, Entire Sim)"
+    },
+    "B": {
+      "hold_span_deg": 0.0,
+      "hold_peak_rate": 0.0020561628859676433,
+      "hold_peak_accel": 0.04112297586588176,
+      "warnings": [
+        "Hold: Roll acceleration step -0.0822467 deg/s² implies unbounded ideal jerk",
+        "Scan B: Roll acceleration step 0.0822467 deg/s² implies unbounded ideal jerk"
+      ],
+      "resolved_segments": 3
+    },
+    "C": {
+      "effective_inertia": [
+        [
+          24.15863333333333,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          25.049033333333334,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          36.629599999999996
+        ]
+      ],
+      "summary": "Mass: 175.0 kg (Geometry)"
+    },
+    "D": {
+      "invalid_exports_opened_chooser": 0,
+      "recovered": "current"
+    },
+    "E": {
+      "last_time": 300.0,
+      "revision": 19
+    },
+    "F": {
+      "roundtrip_equal": true,
+      "path": "F_complex.attproj.json",
+      "note": "New/Open callbacks in same process; separate-process reopening not exercised here."
+    },
+    "G": {
+      "one_disabled_rank": 3,
+      "two_disabled_rank": 2,
+      "rank_two_export_blocked": true
+    }
+  },
+  "dialogs": [
+    {
+      "title": "STK attitude successfully exported",
+      "text": "Path: <repository>\\docs\\final_regression_evidence\\dpi_1\\A_basic.a\nSamples: 3,004\nTime span: 0 – 300 s\nMaximum quaternion norm error: 0.000e+00\nWarnings: 0"
+    },
+    {
+      "title": "ADCS export",
+      "text": "Enable Preliminary ADCS and calculate first."
+    },
+    {
+      "title": "ADCS export",
+      "text": "Enable Preliminary ADCS and calculate first."
+    },
+    {
+      "title": "Engineering summary",
+      "text": "Enable Preliminary ADCS and calculate first."
+    }
+  ],
+  "pre_export_dialog_size": [
+    680,
+    620
+  ],
+  "installed_help": {
+    "VI20": {
+      "tooltip": "Cambia el tamaño dibujado de flechas y ejes para hacerlos visibles. No representa torque, velocidad ni dimensiones físicas de la nave.",
+      "accessible_description": "Cambia el tamaño dibujado de flechas y ejes para hacerlos visibles. No representa torque, velocidad ni dimensiones físicas de la nave.",
+      "visible": true
+    },
+    "PR10": {
+      "tooltip": "Calculation scope: Kinematics, or Kinematics plus preliminary ADCS loads, wheels, payload and power.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "OP01": {
+      "tooltip": "Quantity optimized for an eligible maneuver. The result remains tied to the source project revision.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC01": {
+      "tooltip": "Number of deterministic Monte Carlo samples. More runs improve sampling but take longer.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC02": {
+      "tooltip": "Random seed used to reproduce the same Monte Carlo draws.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC06": {
+      "tooltip": "Relative uncertainty [%] on effective Ixx [kg m²], manual or geometry-derived. Normal: relative standard deviation; uniform: half-width; fixed: unchanged.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC07": {
+      "tooltip": "Relative uncertainty [%] on effective Iyy [kg m²]. Normal: relative standard deviation; uniform: half-width; fixed: unchanged.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC08": {
+      "tooltip": "Relative uncertainty [%] on effective Izz [kg m²]. Normal: relative standard deviation; uniform: half-width; fixed: unchanged.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC09": {
+      "tooltip": "Relative uncertainty [%] in initial wheel RPM; independent factor per wheel. Zero stays zero. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC10": {
+      "tooltip": "Relative uncertainty [%] in each wheel torque capability [N m]. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC11": {
+      "tooltip": "Relative uncertainty [%] in each rotor inertia [kg m²], affecting RPM to momentum conversion. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC12": {
+      "tooltip": "Relative uncertainty [%]: common factor on disturbance bias and sinusoidal amplitude; no effect when disabled. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC13": {
+      "tooltip": "Relative uncertainty [%] on rate and acceleration thresholds; no effect in fixed-time mode. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "MC14": {
+      "tooltip": "Relative uncertainty [%] on RSS budget terms [arcsec], not time-dependent wheel jitter. Normal spread is sigma; uniform spread is half-width.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SE01": {
+      "tooltip": "Settling criterion: fixed post-event delay or threshold-based stability, according to the selected model.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SE02": {
+      "tooltip": "Fixed non-usable time after supported events [s]. Effective only in fixed-time settling mode.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SE03": {
+      "tooltip": "Body-rate threshold used by threshold-based settling [deg/s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SE04": {
+      "tooltip": "Body-acceleration threshold used by threshold-based settling [deg/s²].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SE05": {
+      "tooltip": "Continuous time that thresholds must remain satisfied before stable state is declared [s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL01": {
+      "tooltip": "Evaluates configured payload usability, exposure and pointing constraints; disabling it yields no payload assessment.",
+      "accessible_description": "Evaluates configured payload usability, exposure and pointing constraints; disabling it yields no payload assessment.",
+      "visible": false
+    },
+    "PL02": {
+      "tooltip": "Maximum permitted deviation from nominal payload pointing [deg]; no orbit geometry is propagated.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL03": {
+      "tooltip": "Maximum physical body-rate norm allowed while payload is usable [deg/s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL04": {
+      "tooltip": "Maximum physical angular-acceleration norm for payload usability [deg/s²].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL05": {
+      "tooltip": "Maximum preliminary jitter proxy allowed for payload usability [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL06": {
+      "tooltip": "Minimum length of a stable interval before it counts as a usable payload window [s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL07": {
+      "tooltip": "Required uninterrupted exposure duration [s] used to identify valid start instants.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL08": {
+      "tooltip": "Body-rate limit throughout an exposure [deg/s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL09": {
+      "tooltip": "Body-acceleration limit throughout an exposure [deg/s²].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PL10": {
+      "tooltip": "Requires the modeled dwell/stability condition before an interval is counted as payload-usable.",
+      "accessible_description": "Requires the modeled dwell/stability condition before an interval is counted as payload-usable.",
+      "visible": false
+    },
+    "PO01": {
+      "tooltip": "Star-tracker contribution to the preliminary pointing knowledge budget [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PO02": {
+      "tooltip": "Gyroscope contribution to the preliminary pointing knowledge budget [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PO03": {
+      "tooltip": "Pointing-control contribution to the preliminary control-error budget [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PO04": {
+      "tooltip": "Alignment/calibration contribution combined by RSS [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PO05": {
+      "tooltip": "Thermoelastic alignment contribution combined by RSS [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PO06": {
+      "tooltip": "User-entered RMS jitter contribution [arcsec]; declare the assumed statistical convention.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "JI01": {
+      "tooltip": "Adds the configured baseline and wheel-usage terms; this is not a structural dynamics simulation.",
+      "accessible_description": "Adds the configured baseline and wheel-usage terms; this is not a structural dynamics simulation.",
+      "visible": false
+    },
+    "JI02": {
+      "tooltip": "Baseline preliminary jitter proxy [arcsec], present even at zero wheel demand.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "JI03": {
+      "tooltip": "Jitter added at full normalized wheel-speed usage [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "JI04": {
+      "tooltip": "Jitter added at full normalized wheel-torque usage [arcsec].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PW01": {
+      "tooltip": "Calculates a preliminary electrical-load timeline; disabled means not evaluated, not zero consumption.",
+      "accessible_description": "Calculates a preliminary electrical-load timeline; disabled means not evaluated, not zero consumption.",
+      "visible": false
+    },
+    "PW02": {
+      "tooltip": "Constant non-payload spacecraft load in the preliminary power model [W].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PW03": {
+      "tooltip": "Payload electrical load in its off state [W].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PW04": {
+      "tooltip": "Payload electrical load while available but not imaging [W].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PW05": {
+      "tooltip": "Payload electrical load during modeled imaging intervals [W].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "RW18": {
+      "tooltip": "Percentage added to calculated peak demand for a sizing suggestion; it does not change wheel capability.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DY01": {
+      "tooltip": "Adds the configured constant and sinusoidal disturbance torques; it does not estimate an orbital environment.",
+      "accessible_description": "Adds the configured constant and sinusoidal disturbance torques; it does not estimate an orbital environment.",
+      "visible": false
+    },
+    "DY02": {
+      "tooltip": "Componente constante del torque perturbador en X del cuerpo, añadida al torque requerido por la maniobra.",
+      "accessible_description": "Componente constante del torque perturbador en X del cuerpo, añadida al torque requerido por la maniobra.",
+      "visible": false
+    },
+    "DY03": {
+      "tooltip": "Componente constante del torque perturbador en Y del cuerpo. Su signo se refiere a los ejes físicos del modelo.",
+      "accessible_description": "Componente constante del torque perturbador en Y del cuerpo. Su signo se refiere a los ejes físicos del modelo.",
+      "visible": false
+    },
+    "DY04": {
+      "tooltip": "Componente constante del torque perturbador en Z del cuerpo. Se aplica durante el análisis cuando el modelo está habilitado.",
+      "accessible_description": "Componente constante del torque perturbador en Z del cuerpo. Se aplica durante el análisis cuando el modelo está habilitado.",
+      "visible": false
+    },
+    "DY05": {
+      "tooltip": "Coeficiente de la perturbación sinusoidal en X. Comparte período y fase con las otras componentes del modelo.",
+      "accessible_description": "Coeficiente de la perturbación sinusoidal en X. Comparte período y fase con las otras componentes del modelo.",
+      "visible": false
+    },
+    "DY06": {
+      "tooltip": "Coeficiente de la perturbación sinusoidal en Y, añadido al sesgo constante de ese eje.",
+      "accessible_description": "Coeficiente de la perturbación sinusoidal en Y, añadido al sesgo constante de ese eje.",
+      "visible": false
+    },
+    "DY07": {
+      "tooltip": "Coeficiente de la perturbación sinusoidal en Z. Una amplitud cero elimina solo este término del eje.",
+      "accessible_description": "Coeficiente de la perturbación sinusoidal en Z. Una amplitud cero elimina solo este término del eje.",
+      "visible": false
+    },
+    "DY08": {
+      "tooltip": "Period of the configured sinusoidal disturbance torque [s], not the scan or orbit period.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DY09": {
+      "tooltip": "Initial phase of sinusoidal disturbance torque [deg] at scenario t = 0.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DS01": {
+      "tooltip": "Enables the preliminary external momentum-unload model with threshold, target and cooldown.",
+      "accessible_description": "Enables the preliminary external momentum-unload model with threshold, target and cooldown.",
+      "visible": false
+    },
+    "DS02": {
+      "tooltip": "Wheel-momentum fraction that starts the preliminary external unload model.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DS03": {
+      "tooltip": "Momentum fraction targeted by an unload action; it must be below the trigger threshold.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DS04": {
+      "tooltip": "Magnitude of preliminary momentum removal rate [N·m·s/s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DS05": {
+      "tooltip": "Maximum duration of one momentum-unload interval [s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "DS06": {
+      "tooltip": "Minimum delay after an unload before another may begin [s].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "LI07": {
+      "tooltip": "Remaining actuator-margin fraction below which the UI reports a warning.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "LI08": {
+      "tooltip": "When enabled, reaction-wheel limit errors make the current result non-exportable.",
+      "accessible_description": "When enabled, reaction-wheel limit errors make the current result non-exportable.",
+      "visible": false
+    },
+    "IN01": {
+      "tooltip": "Total spacecraft mass [kg] used by geometry-based inertia. Manual inertia is not silently scaled.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN02": {
+      "tooltip": "Manual uses the entered tensor; Estimate From Geometry uses the current mass, bus and solar-wing model.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN03": {
+      "tooltip": "Rigid bus dimensions Lx/Ly/Lz [m] in body axes, used by geometry and estimated inertia.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN04": {
+      "tooltip": "Dimensión del bus a lo largo de Y del cuerpo. También interviene en la posición lateral de los paneles solares del modelo.",
+      "accessible_description": "Dimensión del bus a lo largo de Y del cuerpo. También interviene en la posición lateral de los paneles solares del modelo.",
+      "visible": false
+    },
+    "IN05": {
+      "tooltip": "Dimensión del bus a lo largo de Z del cuerpo. Solo cambia la inercia efectiva si se selecciona estimación geométrica.",
+      "accessible_description": "Dimensión del bus a lo largo de Z del cuerpo. Solo cambia la inercia efectiva si se selecciona estimación geométrica.",
+      "visible": false
+    },
+    "IN06": {
+      "tooltip": "Dimensions [m] and total mass fraction of the two symmetric solar wings.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN07": {
+      "tooltip": "Segunda dimensión del panel rectangular usada por el modelo geométrico y la estimación rígida.",
+      "accessible_description": "Segunda dimensión del panel rectangular usada por el modelo geométrico y la estimación rígida.",
+      "visible": false
+    },
+    "IN08": {
+      "tooltip": "Espesor utilizado por el modelo de panel solar. Preservar el valor del proyecto; actualmente la UI lo sustituye por 0,02 m en cualquier aplicación del formulario.",
+      "accessible_description": "Espesor utilizado por el modelo de panel solar. Preservar el valor del proyecto; actualmente la UI lo sustituye por 0,02 m en cualquier aplicación del formulario.",
+      "visible": false
+    },
+    "IN09": {
+      "tooltip": "Porcentaje de masa total asignado conjuntamente a las dos alas solares. El modelo reparte esa masa entre ambas; no es el porcentaje por ala.",
+      "accessible_description": "Porcentaje de masa total asignado conjuntamente a las dos alas solares. El modelo reparte esa masa entre ambas; no es el porcentaje por ala.",
+      "visible": false
+    },
+    "IN10": {
+      "tooltip": "Payload aperture diameter [m]; display geometry only, not optical performance or a separately modeled payload mass.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN11": {
+      "tooltip": "Longitud visual del tubo o parasol del payload. No define campo de visión ni una respuesta óptica, y no añade masa al estimador actual.",
+      "accessible_description": "Longitud visual del tubo o parasol del payload. No define campo de visión ni una respuesta óptica, y no añade masa al estimador actual.",
+      "visible": false
+    },
+    "IN12": {
+      "tooltip": "Direction of payload display geometry in body axes. It is preserved independently of tab changes.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN13": {
+      "tooltip": "Spacecraft inertia about body X [kg·m²], used directly when Manual inertia is active.",
+      "accessible_description": "Spacecraft inertia about body X [kg·m²], used directly when Manual inertia is active.",
+      "visible": false
+    },
+    "IN14": {
+      "tooltip": "Spacecraft inertia about body Y [kg·m²]. The complete tensor must be positive definite.",
+      "accessible_description": "Spacecraft inertia about body Y [kg·m²]. The complete tensor must be positive definite.",
+      "visible": false
+    },
+    "IN15": {
+      "tooltip": "Spacecraft inertia about body Z [kg·m²].",
+      "accessible_description": "Spacecraft inertia about body Z [kg·m²].",
+      "visible": false
+    },
+    "IN16": {
+      "tooltip": "Symmetric XY cross term of the inertia tensor [kg·m²], including its sign.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN17": {
+      "tooltip": "Symmetric XZ cross term of the inertia tensor [kg·m²], including its sign.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN18": {
+      "tooltip": "Symmetric YZ cross term of the inertia tensor [kg·m²], including its sign.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "IN21": {
+      "tooltip": "Shows the XY/XZ/YZ cross terms of the manual inertia tensor; hiding them preserves their values.",
+      "accessible_description": "Shows the XY/XZ/YZ cross terms of the manual inertia tensor; hiding them preserves their values.",
+      "visible": false
+    },
+    "VI08": {
+      "tooltip": "Shows the Roll angle, body p rate, or body-X derivative for the currently selected plot quantity; these are not generally equivalent.",
+      "accessible_description": "Shows the Roll angle, body p rate, or body-X derivative for the currently selected plot quantity; these are not generally equivalent.",
+      "visible": true
+    },
+    "VI09": {
+      "tooltip": "Shows the Pitch angle, body q rate, or body-Y derivative for the selected quantity.",
+      "accessible_description": "Shows the Pitch angle, body q rate, or body-Y derivative for the selected quantity.",
+      "visible": true
+    },
+    "VI10": {
+      "tooltip": "Shows the Yaw angle, body r rate, or body-Z derivative for the selected quantity.",
+      "accessible_description": "Shows the Yaw angle, body r rate, or body-Z derivative for the selected quantity.",
+      "visible": true
+    },
+    "VI11": {
+      "tooltip": "Derivadas Euler muestra φ̇/θ̇/ψ̇; velocidad física muestra p/q/r. Son distintas cuando se combinan rotaciones.",
+      "accessible_description": "Derivadas Euler muestra φ̇/θ̇/ψ̇; velocidad física muestra p/q/r. Son distintas cuando se combinan rotaciones.",
+      "visible": true
+    },
+    "VI12": {
+      "tooltip": "Elige derivadas de los ángulos o aceleración física del cuerpo. La validación global usa la magnitud física configurada.",
+      "accessible_description": "Elige derivadas de los ángulos o aceleración física del cuerpo. La validación global usa la magnitud física configurada.",
+      "visible": false
+    },
+    "VI13": {
+      "tooltip": "Selecciona velocidad, aceleración o jerk del cuerpo con sus unidades. El cursor temporal permanece sincronizado.",
+      "accessible_description": "Selecciona velocidad, aceleración o jerk del cuerpo con sus unidades. El cursor temporal permanece sincronizado.",
+      "visible": false
+    },
+    "LI01": {
+      "tooltip": "Maximum permitted absolute Roll angle [deg]. This validates; it does not reshape the profile.",
+      "accessible_description": "Maximum permitted absolute Roll angle [deg]. This validates; it does not reshape the profile.",
+      "visible": false
+    },
+    "LI02": {
+      "tooltip": "Maximum permitted absolute Pitch angle [deg].",
+      "accessible_description": "Maximum permitted absolute Pitch angle [deg].",
+      "visible": false
+    },
+    "LI03": {
+      "tooltip": "Maximum permitted absolute Yaw angle [deg].",
+      "accessible_description": "Maximum permitted absolute Yaw angle [deg].",
+      "visible": false
+    },
+    "LI04": {
+      "tooltip": "Limit on physical body-rate norm ‖ω‖ [deg/s], not on each Euler derivative.",
+      "accessible_description": "Limit on physical body-rate norm ‖ω‖ [deg/s], not on each Euler derivative.",
+      "visible": false
+    },
+    "LI05": {
+      "tooltip": "Limit on physical angular-acceleration norm ‖α‖ [deg/s²].",
+      "accessible_description": "Limit on physical angular-acceleration norm ‖α‖ [deg/s²].",
+      "visible": false
+    },
+    "LI06": {
+      "tooltip": "Limit on the calculated physical jerk norm [deg/s³]; sampling can affect peaks.",
+      "accessible_description": "Limit on the calculated physical jerk norm [deg/s³]; sampling can affect peaks.",
+      "visible": false
+    },
+    "PR01": {
+      "tooltip": "Identifies this design in project and suggested export names; it does not change attitude.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR02": {
+      "tooltip": "UTC date and time corresponding to program t = 0. It must match the STK scenario epoch.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR03": {
+      "tooltip": "Analysis horizon measured from t = 0. Segments beyond it are clipped and reported.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR04": {
+      "tooltip": "Nominal spacing of scientific samples [s]. Exact maneuver boundaries may add extra samples.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR05": {
+      "tooltip": "Central body declared for reference and export. This field does not add orbit propagation.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR06": {
+      "tooltip": "Frame in which attitude is interpreted and exported. VVLH depends on the importing object's trajectory.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR07": {
+      "tooltip": "Euler convention used by this version: STK 321. Euler rates are not body p/q/r for combined motion.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR08": {
+      "tooltip": "Viewer updates per second. This affects playback only, not scientific sampling or physical rate.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "EX01": {
+      "tooltip": "STK CoordinateAxes text for VVLH or Custom frames. Must be a valid single line; does not override J2000/ICRF/Fixed.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "EX02": {
+      "tooltip": "Interpolation method written to the STK attitude file; current files use Lagrange.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "EX03": {
+      "tooltip": "Lagrange interpolation order written to STK [1–20]. It does not resample the calculated trajectory.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "EX04": {
+      "tooltip": "STK attitude representation. This version exports scalar-last time quaternions.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "PR09": {
+      "tooltip": "Optical direction in body axes. It is used by the preliminary pointing-deviation model.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SG01": {
+      "tooltip": "Stable human-readable segment name used by the timeline, plots and validation messages.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC01": {
+      "tooltip": "Euler channel commanded by this scan: Roll, Pitch or Yaw in the project convention.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC02": {
+      "tooltip": "Minimum commanded scan angle [deg]. It must be lower than the maximum.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC03": {
+      "tooltip": "Maximum commanded scan angle [deg]. Excursion is maximum minus minimum.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SG05": {
+      "tooltip": "Absolute segment start measured from scenario t = 0 [s]. Touching segment boundaries are allowed.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC05": {
+      "tooltip": "Choose whether the scan fills the remaining simulation, runs a cycle count, or uses a duration.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC06": {
+      "tooltip": "Number of full scan periods. Fractional values end on a partial cycle.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SG06": {
+      "tooltip": "Time occupied by this segment [s]. The resolved end is shown in the timeline.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC04": {
+      "tooltip": "Temporal shape of a periodic scan. Ideal profiles can contain non-physical derivative jumps.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC07": {
+      "tooltip": "Select the primary timing input: period, angular rate, or kinematic constraints.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC08": {
+      "tooltip": "Scan speed input [deg/s]. Depending on profile it is constant, a peak, or a constraint.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC09": {
+      "tooltip": "Time for a complete min-to-max-to-min cycle [s], including configured endpoint dwells.",
+      "accessible_description": "",
+      "visible": true
+    },
+    "SC10": {
+      "tooltip": "Maximum local angular acceleration used by compatible profiles [deg/s²].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC11": {
+      "tooltip": "Maximum rate of change of angular acceleration used by S-Curve [deg/s³].",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC12": {
+      "tooltip": "Time held at the minimum scan angle on each visit [s]; this is not a program-level Hold.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC13": {
+      "tooltip": "Time held at the maximum scan angle on each visit [s]; included in the scan period.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC14": {
+      "tooltip": "Position where this scan begins: minimum, center, maximum or a custom angle.",
+      "accessible_description": "",
+      "visible": false
+    },
+    "SC16": {
+      "tooltip": "Direction of the first scan leg. It also defines how a resumed pattern leaves its boundary.",
+      "accessible_description": "",
+      "visible": false
+    }
+  },
+  "keyboard_tab_moves_focus": true,
+  "native_tooltip_visible": false
+}

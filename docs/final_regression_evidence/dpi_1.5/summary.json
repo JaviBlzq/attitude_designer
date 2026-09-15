@@ -1,0 +1,80 @@
+{
+  "analysis": "Preliminary ADCS",
+  "summary_metrics": {
+    "controllable": true,
+    "peak_body_rate_deg_s": 1.5707891494258657,
+    "peak_body_accel_deg_s2": 0.08224595173177521,
+    "peak_body_torque_Nm": 0.034678815925443675,
+    "rms_body_torque_Nm": 0.023316344746153038,
+    "integrated_absolute_torque_Nms": 6.046318025024256,
+    "peak_wheel_torque_Nm": 0.015016367782344756,
+    "peak_wheel_speed_rpm": 2747.6130245607947,
+    "peak_wheel_momentum_Nms": 0.2877293630955941,
+    "minimum_torque_margin_fraction": 0.8122954027206906,
+    "minimum_speed_margin_fraction": 0.5420644959065342,
+    "minimum_momentum_margin_fraction": 0.9280676592261015,
+    "minimum_actuator_margin_fraction": 0.5420644959065342,
+    "wheel_count": 4,
+    "enabled_wheel_count": 4,
+    "allocation_rank": 3,
+    "allocation_condition_number": 1.0000000000090834,
+    "allocation_redundancy": 1,
+    "axis_torque_envelope_Nm": [
+      [
+        0.18475208614012084,
+        0.18475208614012084
+      ],
+      [
+        0.18475208614012084,
+        0.18475208614012084
+      ],
+      [
+        0.18475208614179905,
+        0.18475208614179905
+      ]
+    ],
+    "rw_sizing": {
+      "peak_torque_Nm": 0.015016367782344756,
+      "peak_momentum_Nms": 0.2877293630955941,
+      "peak_speed_rpm": 2747.6130245607947,
+      "margin_20": {
+        "torque_Nm": 0.018019641338813706,
+        "momentum_Nms": 0.3452752357147129,
+        "speed_rpm": 3297.1356294729535
+      },
+      "margin_30": {
+        "torque_Nm": 0.019521278117048183,
+        "momentum_Nms": 0.3740481720242724,
+        "speed_rpm": 3571.896931929033
+      },
+      "recommended_torque_Nm": 0.018019641338813706,
+      "recommended_momentum_Nms": 0.3452752357147129,
+      "recommended_speed_rpm": 3297.1356294729535
+    },
+    "payload_usable_fraction": 0.06016666666666667,
+    "payload_active_fraction": 0.056666666666666664,
+    "payload_usable_duration_s": 17.900000000000006,
+    "payload_window_count": 1,
+    "longest_payload_window_s": 17.900000000000006,
+    "valid_exposure_window_count": 1,
+    "total_acquisition_time_s": 16.900000000000006,
+    "longest_acquisition_window_s": 16.900000000000006,
+    "settling_fraction": 0.033500000000000085,
+    "desaturation_fraction": 0.0,
+    "wheel_torque_high_fraction": 0.0,
+    "wheel_speed_high_fraction": 0.0,
+    "average_power_W": 178.09045655699165,
+    "peak_power_W": 234.00358487899766,
+    "energy_Wh": 14.840871379749304,
+    "estimated_saturation_time_s": 4840.683096858816,
+    "limiting_constraint": {
+      "name": "RW-1 Speed",
+      "margin_fraction": 0.5420644959065342
+    },
+    "pointing_knowledge_error_arcsec": 3.1622776601683795,
+    "pointing_control_error_arcsec": 3.0,
+    "pointing_stability_arcsec": 1.0,
+    "absolute_pointing_error_proxy_arcsec": 4.47213595499958
+  },
+  "events": []
+}

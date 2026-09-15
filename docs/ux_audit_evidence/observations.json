@@ -1,0 +1,121 @@
+{
+  "default": {
+    "requested_size": [
+      1520,
+      920
+    ],
+    "actual_size": [
+      3670,
+      920
+    ],
+    "splitter_sizes": [
+      806,
+      2010,
+      838
+    ],
+    "mode": "Mode: Basic",
+    "rw_hidden": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "input_widgets": 141,
+    "inputs_with_tooltip": 2,
+    "mission_inputs_with_tooltip": 0,
+    "editor_inputs_with_tooltip": 0
+  },
+  "small_window": {
+    "actual_size": [
+      3670,
+      768
+    ],
+    "splitter_sizes": [
+      806,
+      2010,
+      838
+    ],
+    "minimum_size_hint": [
+      3670,
+      729
+    ]
+  },
+  "basic_after_toggle": {
+    "rw_hidden": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "mission_advanced_visible_if_tab_open": true,
+    "adcs_tabs": [
+      "2. Spacecraft",
+      "3. Actuators",
+      "4. Payload & Power",
+      "ADCS Results",
+      "Payload Results",
+      "Power Results",
+      "Robustness",
+      "Optimization"
+    ]
+  },
+  "mode_desync": {
+    "toolbar": "Mode: Basic",
+    "adcs_advanced": true,
+    "rw_col_10_hidden": true
+  },
+  "disabled_adcs": {
+    "payload_summary_unchanged": true,
+    "adcs_plot_lines_before": 3,
+    "adcs_plot_lines_after": 3,
+    "summary": "Kinematics Only mode: preliminary dynamics and actuator analysis skipped."
+  },
+  "invalid_input": {
+    "status": "✕ Invalid ADCS configuration",
+    "export_enabled": true,
+    "solution_is_old": true,
+    "debounce_active": false,
+    "export_reached_file_chooser": true
+  },
+  "calculation_error": {
+    "solution_is_none": true,
+    "plots_still_have_solution": true,
+    "viewer_still_has_solution": true,
+    "metric_status": "✓ All Kinematic Constraints Met"
+  },
+  "scan_plus_hold": {
+    "max_roll_difference_deg": 0.0,
+    "errors": false,
+    "range_during_hold_deg": 20.0
+  },
+  "preexport": {
+    "warning_count": 0,
+    "proceed_enabled": true
+  },
+  "geometry_roundtrip": {
+    "thickness_after": 0.02,
+    "geometry_boresight_after": "+Z"
+  }
+}
