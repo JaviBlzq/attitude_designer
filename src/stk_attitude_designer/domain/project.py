@@ -12,6 +12,7 @@ from ..adcs.config import AdcsConfig
 from .limits import AttitudeLimits
 from .maneuvers import Maneuver, maneuver_from_dict
 from .orbit import OrbitDefinition
+from .sensor import SensorDefinition
 
 
 class ReferenceFrame(str, Enum):
@@ -80,6 +81,7 @@ class Project:
     adcs: AdcsConfig = field(default_factory=AdcsConfig)
     program_mode: ProgramMode = ProgramMode.LEGACY_ABSOLUTE
     orbit: Optional[OrbitDefinition] = None
+    sensor: Optional[SensorDefinition] = None
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)
@@ -97,6 +99,8 @@ class Project:
         }
         if self.orbit is not None:
             result["orbit"] = self.orbit.to_dict()
+        if self.sensor is not None:
+            result["sensor"] = self.sensor.to_dict()
         return result
 
     @classmethod
@@ -124,6 +128,7 @@ class Project:
                 else ProgramMode.LEGACY_ABSOLUTE
             ),
             orbit=OrbitDefinition.from_dict(data["orbit"]) if data.get("orbit") else None,
+            sensor=SensorDefinition.from_dict(data["sensor"]) if data.get("sensor") else None,
         )
 
 

@@ -147,9 +147,7 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 
 ## Phase 2 — COMPLETE: orbit propagation
 
-- Commit: `feat(v4): add orbit propagation with SGP4 and Keplerian fallback`
-  (the exact immutable hash is recorded in the following phase entry and final
-  handoff because a Git commit cannot contain its own hash).
+- Commit: `9fdc181` — `feat(v4): add orbit propagation with SGP4 and Keplerian fallback`.
 - Architecture: UI-independent `OrbitPropagator` abstraction with WGS72
   `SGP4Propagator`, preliminary unperturbed `KeplerianPropagator`, split-JD UTC
   time utilities, and immutable `OrbitStateSeries` on one relative timebase.
@@ -183,3 +181,72 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   sgp4_propagator,keplerian_propagator}.py`,
   `tests/unit/test_orbit_propagation.py`, and this progress log.
 - Next step: Phase 3 sensor rays, mounting, WGS84 footprint and ground motion.
+
+### P3-01: sensor transverse-axis labels — correction adopted before Phase 3
+
+- Exact statements: Doc 05 defines VVLH/Body `+X` along-track, `+Y` cross-track
+  and nominal Body=VVLH. Doc 07 defines Sensor `+X` across-track, `+Y`
+  along-track while also requiring identity default mounting Sensor-to-Body.
+- Problem: both axis label sets cannot be true under an identity mounting. A raw
+  X/Y swap is additionally a reflection unless one transverse sign is reversed.
+- Correction: preserve the Phase 1 frame contract and Doc 07's identity mounting:
+  Sensor `+X` is along-track, Sensor `+Y` is cross-track, Sensor `+Z` boresight.
+  `fov_cross_track_deg` therefore perturbs Sensor Y and
+  `fov_along_track_deg` perturbs Sensor X. Corner winding stays explicit.
+- Justification: positive body roll about along-track X moves boresight across
+  track, while positive pitch about cross-track Y moves it along track. This is
+  consistent with the existing validated active Body-to-VVLH rotation convention.
+- Impact: only new v4 sensor code; no Phase 1 or legacy behavior changes. Mounting
+  remains an independent, explicit Sensor-to-Body rotation.
+
+### P3-02: mounting-offset magnitude — physical correction adopted
+
+- Exact statement (Doc 07, section 3): a 1 m body mounting offset at >500 km
+  altitude causes "< 2 mm ground variance".
+- Problem: under parallel nadir pointing, translating the optical origin laterally
+  by 1 m translates the surface intercept by approximately 1 m, not 2 mm.
+- Correction: transform and apply the full offset to the ray origin with no
+  attenuation heuristic. Tests verify origin and intercept displacement.
+- Impact: physically correct millimetre-valued input handling; zero-offset
+  acceptance cases are unchanged.
+
+## Phase 3 — COMPLETE: sensor geometry and WGS84 footprint
+
+- Commit: `feat(v4): add sensor geometry and WGS84 footprint projection`
+  (exact hash recorded in the Phase 4 entry/final handoff; commits cannot contain
+  their own content-derived hashes).
+- Architecture: immutable `SensorDefinition`, `InstantaneousFootprint` and
+  `MissionGeometrySolution`; UI-independent Sensor-to-Body-to-VVLH-to-ECEF ray
+  projection; ground-motion logic remains separate from orbit and attitude.
+- Optics: normalized rectangular and conical boundary rays, fixed +Z boresight,
+  explicit 321 mounting rotation and full body-frame mounting translation.
+  Rectangular corner order/winding follows P3-01.
+- Geometry: reuses Phase 1 WGS84 intersection exclusively. `VALID` creates an
+  ordered polygon; `PARTIAL` and `NO_INTERSECTION` retain counts and structured
+  events but expose an empty polygon. No limb fallback or fake surface point.
+  Center is always the boresight intersection, never averaged latitude/longitude.
+- Metrics: Doc 07 central-angle distances yield **14.6879 km** cross-track and
+  **4.8957 km** along-track for the 561 km acceptance case. Area uses triangulated
+  central-surface solid angle with WGS84 semi-major radius (not a flat map plane).
+  This is a preliminary surface-area metric, not a full ellipsoidal geodesic area.
+- Ground motion: differentiates footprint-center ECEF positions, projects the
+  result onto the WGS84 surface tangent, and resolves it against tangent-projected
+  VVLH along/cross axes. It never differentiates longitude or substitutes satellite
+  velocity. Nominal SSO median is **7042.9 m/s**, within the 7.02±0.05 km/s gate.
+- Attitude integration: consumes existing STK reference-to-body quaternions by
+  inversion to the validated active Body-to-VVLH convention. Nadir, Roll, Pitch,
+  combined rotations, a ±6 degree existing roll scan and mounting are tested.
+  One mission timebase is enforced.
+- Persistence: optional `Project.sensor` round-trips; legacy absence stays `None`.
+- Tests: 29 Phase 3 tests; 119 targeted Phase 1–3 tests pass. Full suite on Python
+  3.9.4 and 3.12.10: **305 passed, 2 skipped**. An initially exposed SciPy-version
+  test-shape difference was corrected explicitly; no production regression.
+  `ruff check src tests` passes.
+- Known limitations: no limb-boundary interpolation, accumulated coverage union,
+  terrain or exact ellipsoidal polygon area. Antimeridian-safe ECEF is canonical;
+  wrapped and continuous boundary longitude representations are both exposed.
+- Files changed: `domain/{sensor,mission_solution,project,__init__}.py`,
+  `geometry/{sensor_footprint,ground_track}.py`,
+  `tests/unit/test_sensor_footprint.py`, and this progress log.
+- Next step: Phase 4 FMC pointing, desired/achieved motion diagnostics and final
+  body kinematics; no actuator feasibility or target tracking.

@@ -19,6 +19,8 @@ from .orbit import (
 )
 from .project import Project
 from .solution import AttitudeSolution, EngineeringEvent, Severity
+from .sensor import SensorDefinition, SensorGeometryType
+from .mission_solution import GeometryEvent, GeometrySeverity, MissionGeometrySolution
 
 __all__ = [
     "PRESETS",
@@ -37,6 +39,11 @@ __all__ = [
     "OrbitStateSeries",
     "OrbitType",
     "TLEOrbitDefinition",
+    "SensorDefinition",
+    "SensorGeometryType",
+    "GeometryEvent",
+    "GeometrySeverity",
+    "MissionGeometrySolution",
     "RepeatMode",
     "ScanManeuver",
     "Severity",
