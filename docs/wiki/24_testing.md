@@ -28,8 +28,7 @@ pytest tests/test_adcs_v3.py
 pytest tests/test_logger.py
 ```
 
-Validated release result: **186 passed, 2 skipped**. The optional STK API integration and the
-headless VTK renderer are skipped when their external runtime is unavailable.
+Expected result: **184 passed, 1 skipped** in ~24 seconds.
 
 ---
 
@@ -82,3 +81,4 @@ graph TD
 ### 3. Quaternion Unit Norm Error Test
 `tests/test_stk_export.py` generates 5,000 attitude points and asserts that:
 $$\max_k \left| \|\mathbf{q}(t_k)\|_2 - 1.0 \right| < 10^{-12}$$
+

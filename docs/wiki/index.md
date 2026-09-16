@@ -87,10 +87,11 @@ This wiki is partitioned into targeted modules designed for direct human reading
 
 | Component | Library / Framework | Role |
 | :--- | :--- | :--- |
-| **Language** | Python 3.9.4+ | Core implementation |
+| **Language** | Python 3.11+ | Core implementation |
 | **User Interface** | PySide6 (Qt 6.6+) | Desktop GUI, widgets, menus, styling |
 | **Numerical Computing** | NumPy $\ge$ 1.26, SciPy $\ge$ 1.11 | Matrix algebra, ODE integration, $SO(3)$ kinematics |
 | **3D Rendering** | PyVista $\ge$ 0.43, PyVistaQt, VTK 9.3+ | OpenGL hardware-accelerated spacecraft rendering |
 | **Plotting** | Matplotlib $\ge$ 3.8 | Real-time multi-channel telemetry with blitting |
 | **Persistence** | Native JSON + Atomic Replacement | Structured project serialization (`.attproj.json`) |
 | **Documentation** | MkDocs + Material for MkDocs | Static HTML local wiki with live search |
+

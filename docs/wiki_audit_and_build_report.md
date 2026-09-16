@@ -82,7 +82,7 @@ Executing `mkdocs build --strict` confirmed zero broken links, zero invalid YAML
 
 ```text
 INFO    -  Cleaning site directory
-INFO    -  Building documentation to directory: <repository>\site
+INFO    -  Building documentation to directory: C:\Users\jblaz\Documents\Dev\AOCS\site
 INFO    -  Documentation built in 1.00 seconds
 ```
 Exit code: `0` (Clean).
@@ -132,3 +132,4 @@ python -m mkdocs build --strict
 python scripts/serve_wiki.py --no-browser
 ```
 All four verification commands execute cleanly with zero errors and zero regressions.
+

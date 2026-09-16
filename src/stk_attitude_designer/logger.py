@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import logging
-import os
 import tempfile
-import typing
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from .resources import is_frozen
-
-_LOG_FILE_PATH: typing.Optional[Path] = None
+_LOG_FILE_PATH: Path | None = None
 _HANDLER_MARKER = "_stk_attitude_designer_handler"
 
 
@@ -21,24 +17,18 @@ def get_default_log_dir() -> Path:
     Tries the repository root `logs/` directory first. If not writable,
     falls back to a user-local directory, and finally to a temporary directory.
     """
-    if not is_frozen():
-        repo_root = Path(__file__).resolve().parents[2]
-        candidate = repo_root / "logs"
-        try:
-            candidate.mkdir(parents=True, exist_ok=True)
-            test_file = candidate / ".write_test"
-            test_file.touch(exist_ok=True)
-            test_file.unlink(missing_ok=True)
-            return candidate
-        except OSError:
-            pass
+    repo_root = Path(__file__).resolve().parents[2]
+    candidate = repo_root / "logs"
+    try:
+        candidate.mkdir(parents=True, exist_ok=True)
+        test_file = candidate / ".write_test"
+        test_file.touch(exist_ok=True)
+        test_file.unlink(missing_ok=True)
+        return candidate
+    except OSError:
+        pass
 
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    fallback = (
-        Path(local_app_data) / "STK Attitude Designer" / "logs"
-        if local_app_data
-        else Path.home() / ".stk_attitude_designer" / "logs"
-    )
+    fallback = Path.home() / ".stk_attitude_designer" / "logs"
     try:
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
@@ -50,7 +40,7 @@ def get_default_log_dir() -> Path:
     return temp_dir
 
 
-def setup_logging(level: int = logging.INFO) -> typing.Optional[Path]:
+def setup_logging(level: int = logging.INFO) -> Path | None:
     """Configure console and rotating file logging for the application.
 
     Parameters
@@ -60,7 +50,7 @@ def setup_logging(level: int = logging.INFO) -> typing.Optional[Path]:
 
     Returns
     -------
-    Optional[Path]
+    Path | None
         The path to the active log file, or None if file logging could not be enabled.
     """
     global _LOG_FILE_PATH
@@ -110,7 +100,7 @@ def setup_logging(level: int = logging.INFO) -> typing.Optional[Path]:
     return _LOG_FILE_PATH
 
 
-def get_log_file_path() -> typing.Optional[Path]:
+def get_log_file_path() -> Path | None:
     """Return the active log file path, or the predicted candidate path."""
     if _LOG_FILE_PATH is not None:
         return _LOG_FILE_PATH
