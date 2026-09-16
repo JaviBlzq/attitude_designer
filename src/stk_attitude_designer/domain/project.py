@@ -6,9 +6,10 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
-from typing import Any, Optional
+from typing import Any
 
 from ..adcs.config import AdcsConfig
+from .fmc import FMCConfig
 from .limits import AttitudeLimits
 from .maneuvers import Maneuver, maneuver_from_dict
 from .orbit import OrbitDefinition
@@ -80,8 +81,9 @@ class Project:
     model_alignment_ypr_deg: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     adcs: AdcsConfig = field(default_factory=AdcsConfig)
     program_mode: ProgramMode = ProgramMode.LEGACY_ABSOLUTE
-    orbit: Optional[OrbitDefinition] = None
-    sensor: Optional[SensorDefinition] = None
+    orbit: OrbitDefinition | None = None
+    sensor: SensorDefinition | None = None
+    fmc: FMCConfig | None = None
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)
@@ -101,6 +103,8 @@ class Project:
             result["orbit"] = self.orbit.to_dict()
         if self.sensor is not None:
             result["sensor"] = self.sensor.to_dict()
+        if self.fmc is not None:
+            result["fmc"] = self.fmc.to_dict()
         return result
 
     @classmethod
@@ -129,6 +133,7 @@ class Project:
             ),
             orbit=OrbitDefinition.from_dict(data["orbit"]) if data.get("orbit") else None,
             sensor=SensorDefinition.from_dict(data["sensor"]) if data.get("sensor") else None,
+            fmc=FMCConfig.from_dict(data["fmc"]) if data.get("fmc") else None,
         )
 
 

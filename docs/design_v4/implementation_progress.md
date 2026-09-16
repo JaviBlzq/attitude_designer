@@ -212,9 +212,7 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 
 ## Phase 3 — COMPLETE: sensor geometry and WGS84 footprint
 
-- Commit: `feat(v4): add sensor geometry and WGS84 footprint projection`
-  (exact hash recorded in the Phase 4 entry/final handoff; commits cannot contain
-  their own content-derived hashes).
+- Commit: `6a093b9` — `feat(v4): add sensor geometry and WGS84 footprint projection`.
 - Architecture: immutable `SensorDefinition`, `InstantaneousFootprint` and
   `MissionGeometrySolution`; UI-independent Sensor-to-Body-to-VVLH-to-ECEF ray
   projection; ground-motion logic remains separate from orbit and attitude.
@@ -250,3 +248,150 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   `tests/unit/test_sensor_footprint.py`, and this progress log.
 - Next step: Phase 4 FMC pointing, desired/achieved motion diagnostics and final
   body kinematics; no actuator feasibility or target tracking.
+
+### P4-01: ramped Ground Lock activation and recovery — correction adopted
+
+- Exact statements: Doc 09 defines `tau` by integrating `1-s_eff` and also claims
+  Ground Lock remains at `p_nom(t_start)`; the user requires capture of the
+  instantaneous activation point and C2 entry/exit without rate jumps.
+- Problem: during the specified entry ramp `s_eff<1`, so the integral advances and
+  cannot remain at `t_start`. At exit, the accumulated lag remains when `s_eff`
+  returns to zero; resetting it would create a pointing jump. Exact stationarity
+  from the first activation instant would itself require a rate discontinuity.
+- Correction: capture `p0=p_nom(t_start)`. During entry, use quintic C2 blending
+  from current nominal motion to p0; hold p0 exactly between ramp boundaries;
+  during exit, release from p0 with velocity scaled by `1-s_eff` and retain the
+  accumulated along-track phase lag after the window.
+- Justification: quintic value/first/second derivatives match at both ends, so the
+  attitude can begin with nominal rate, acquire the captured point, dwell, and
+  recover nominal ground speed without an unphysical catch-up slew or hidden
+  state reset. The Ground Lock accuracy gate applies to the settled dwell.
+- Impact: Ground Lock semantics now satisfy the user's higher-priority activation
+  rule and are not target tracking. The fixed point is never user-selected.
+
+### P4-02: along-track slowdown versus retarded roll phase — correction adopted
+
+- Exact statements: Docs 08/09 retard the full programmed ground curve
+  `p_nom(tau)`, while also requiring a simultaneous ±6 degree roll scan to remain
+  at its current phase and the user requires along-track slowdown.
+- Problem: retarding the full curve retards the cross-track roll oscillation too,
+  so it cannot preserve the programmed scan phase.
+- Correction: derive nominal ECEF tangent velocity and scale only its VVLH
+  along-track component by `(1-s_eff)`; preserve the current cross-track component.
+  Integrate this velocity on WGS84 through entry/hold/exit and, after release,
+  retain the accumulated spatial lag while continuing at nominal ground speed.
+- Justification: this implements the explicitly requested ground-motion component,
+  keeps Roll cross-track sweep, and never scales spacecraft TEME/ECEF velocity.
+- Impact: Slowdown and Ground Lock have deliberately distinct semantics: Ground
+  Lock freezes the full center point; Slowdown controls along-track motion.
+
+### P4-03: active composition order — correction adopted
+
+- Exact statements: Doc 05 and Phase 1 use active Body-to-reference rotations in
+  existing code, while Docs 05/07 show passive formulas and Doc 09 writes
+  `R_final=R_fmc R_prog` for a correction constructed in programmed-body axes.
+- Problem: a correction expressed in programmed-body coordinates must multiply on
+  the right of active Body-to-VVLH; left multiplication would express it in VVLH.
+- Correction: find minimal active `D` mapping the mounted boresight in Body to the
+  desired LOS expressed in programmed Body, then compose `R_final=R_prog @ D`.
+- Justification: direct verification is `R_final @ b_body = u_des_vvlh`; SciPy
+  quaternion composition and matrix multiplication agree exactly.
+- Impact: correct non-commuting Roll/Pitch/Yaw composition; no Euler-angle addition.
+
+### P4-04: inertial kinematics input — correction adopted
+
+- Exact statement: Doc 09 extracts body rates directly from matrices described as
+  attitude "relative to VVLH", while later ADCS requires physical body rates.
+- Problem: differencing Body-to-VVLH omits orbital-frame angular velocity.
+- Correction: build Body-to-TEME at every sample through
+  `R_ECEF_to_TEME @ R_VVLH_to_ECEF @ R_Body_to_VVLH`, then use the existing
+  validated SO(3) logarithm/derivative machinery.
+- Impact: output rates are approximate inertial body rates consistent with the
+  Phase 1 lightweight TEME/ECEF fidelity; nominal and final rates are both exposed.
+
+### P4-05: Roll footprint sweep and Ground Lock — constraint precedence
+
+- Exact requirements: validation calls for Roll ±6 degrees plus Ground Lock,
+  while Ground Lock requires a fixed footprint-center point.
+- Problem: Roll about Body X moves the +Z boresight cross-track. A center that
+  continues that sweep cannot simultaneously remain at one WGS84 point. The single
+  remaining attitude degree of freedom about the locked LOS is not the same as the
+  specified Body-X Roll motion.
+- Correction: in Slowdown mode, preserve cross-track motion and Roll amplitude as
+  required by P4-02. In Ground Lock, the fixed captured center is the dominant
+  constraint; the vector correction necessarily cancels its programmed cross-track
+  motion and emits `GROUND_LOCK_SUPPRESSES_FOOTPRINT_SCAN` when applicable.
+- Justification: this is an explicit constraint conflict, not a reason to relabel a
+  moving footprint as locked. Rotation composition remains exact and test-covered.
+- Impact: Ground Lock + Roll is supported and diagnosed, but does not falsely claim
+  simultaneous center sweep and stationarity.
+
+## Phase 4 — COMPLETE: FMC pointing law and ground-motion control
+
+- Commit: `feat(v4): add FMC pointing law and ground-motion control` (the exact
+  content-derived hash is reported in the final handoff because a commit cannot
+  contain its own hash).
+- Architecture: UI-independent `PointingLaw`, `ProgrammedAttitudeLaw` and `FMCLaw`;
+  immutable `FMCConfig`/`FMCResult`; optional project persistence; explicit nominal,
+  desired and achieved geometry and kinematic diagnostics on the mission timebase.
+- Modes: `OFF` and `s=0` are bitwise nominal; `SLOWDOWN` scales only the footprint
+  along-track tangent velocity by `1-s`; `GROUND_LOCK` captures the valid footprint
+  center at activation and holds it during the settled dwell. No target fields,
+  catalogs, scheduling or target-tracking law were added.
+- Solver: integrates desired ECEF tangent ground motion on WGS84, solves the physical
+  sensor-origin LOS, verifies the first ellipsoid hit to 5 cm by default, enforces an
+  off-nadir limit, and emits structured geometry errors instead of fake solutions.
+  Mount translation is included in two correction iterations.
+- Rotation/kinematics: the minimal active correction is composed on the right as
+  `R_final = R_programmed @ D_body`; no Euler angles are added. Final and nominal
+  physical Body-to-TEME rates/accelerations use the existing SO(3) machinery and
+  include orbital-frame motion at Phase 1 TEME/ECEF fidelity.
+- Transitions: quintic `10u^3-15u^4+6u^5` ramps have C2 endpoint behavior. Release
+  restores nominal ground speed while preserving accumulated ground-track lag;
+  attempting to remove that lag in the 3 s exit would violate the acceleration
+  gate. The 70% case peaks at **0.005452 rad/s²**, below **0.0075 rad/s²**.
+- Quantitative validation: the 561 km nadir case gives nominal **7042.914 m/s**,
+  achieved **2112.748 m/s**, ratio **0.299982**, maximum settled residual
+  **4.8e-9 m/s**, and median pitch rate **-0.55809 deg/s**. Ground Lock drift is
+  **2.1e-9 m**, speed below **3.1e-9 m/s**, and median pitch rate
+  **-0.76909 deg/s**. All specified Phase 4 geometry gates pass.
+- Roll composition: a programmed ±6 degree, 0.1 Hz Roll scan retains an exact
+  **6.000 degree** peak and the current scan phase under 70% along-track slowdown;
+  matrix-product composition and direct boresight projection are test-covered.
+  Ground Lock correctly prioritizes its fixed center and emits
+  `GROUND_LOCK_SUPPRESSES_FOOTPRINT_SCAN` for the incompatible Roll-center motion.
+- Feasibility: `PASS`, `WARNING`, and `FAIL` distinguish clean, partial/conflicting,
+  and invalid geometry. Invalid initial footprint, first-hit LOS failure, horizon
+  miss and off-nadir excess are explicit events. This is geometry feasibility only;
+  no actuator or reaction-wheel feasibility is claimed.
+- Tests: 29 Phase 4 tests; **148** targeted Phase 1–4 tests pass. Full suite on
+  Python 3.9.4 and 3.12.10: **334 passed, 2 skipped**. The skips remain optional
+  PyVista-backend and STK-API checks. `ruff check src tests` passes.
+- Known limitations: desired paths use sampled tangent integration and Phase 1's
+  nominal PEF-as-ECEF fidelity; no IERS/leap-second corrections, terrain, target
+  tracking, actuator limits or wheel dynamics. Retained post-window ground-track
+  lag is physical state, not an attitude reset; a separately scheduled return slew
+  would require later ADCS feasibility and is outside Phase 4.
+- Files changed: `domain/{fmc,project,__init__}.py`,
+  `pointing/{__init__,base,programmed_law,composer,fmc_law}.py`,
+  `tests/unit/test_fmc_solver.py`, and this progress log.
+- Next step: Phase 5 ADCS inverse dynamics, reaction-wheel allocation, saturation
+  and feasibility margins. Stop here pending review.
+
+## PHASES 2–4 COMPLETE
+
+- Phase 2: `9fdc181` — orbit propagation with SGP4 and Keplerian fallback.
+- Phase 3: `6a093b9` — sensor geometry and WGS84 footprint projection.
+- Phase 4: `feat(v4): add FMC pointing law and ground-motion control`; exact hash
+  in the final handoff for the self-reference reason above.
+- Regression state: **334 passed, 2 skipped** under both Python 3.9.4 and 3.12.10;
+  **148** Phase 1–4 targeted tests pass under both; Ruff is clean.
+- New dependencies across these phases: only `sgp4>=2.20,<3` (Python 3.9 lock:
+  `sgp4==2.25`; Python 3.12 validation: 2.27).
+- Scientific validation: authoritative Vallado SGP4 states, two-body invariants,
+  UTC/common-timebase and frame handedness, WGS84 ray footprints and measured
+  ground motion, active rotation composition, FMC speed/rate/acceleration gates,
+  Ground Lock stationarity and structured failure paths are automated.
+- Remaining scope: the exact fidelity limitations listed per phase remain. Phase 5
+  is ADCS feasibility; target tracking remains explicitly future work. No merge or
+  release has been performed.
