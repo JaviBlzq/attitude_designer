@@ -6,11 +6,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
-from typing import Any
+from typing import Any, Optional
 
 from ..adcs.config import AdcsConfig
 from .limits import AttitudeLimits
 from .maneuvers import Maneuver, maneuver_from_dict
+from .orbit import OrbitDefinition
 
 
 class ReferenceFrame(str, Enum):
@@ -78,11 +79,12 @@ class Project:
     model_alignment_ypr_deg: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     adcs: AdcsConfig = field(default_factory=AdcsConfig)
     program_mode: ProgramMode = ProgramMode.LEGACY_ABSOLUTE
+    orbit: Optional[OrbitDefinition] = None
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)
         cfg["reference_frame"] = self.config.reference_frame.value
-        return {
+        result = {
             "format": "stk-attitude-designer-project",
             "version": 4,
             "config": cfg,
@@ -93,6 +95,9 @@ class Project:
             "adcs": self.adcs.to_dict(),
             "program_mode": self.program_mode.value,
         }
+        if self.orbit is not None:
+            result["orbit"] = self.orbit.to_dict()
+        return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Project:
@@ -118,6 +123,7 @@ class Project:
                 if version >= 4
                 else ProgramMode.LEGACY_ABSOLUTE
             ),
+            orbit=OrbitDefinition.from_dict(data["orbit"]) if data.get("orbit") else None,
         )
 
 

@@ -10,6 +10,13 @@ from .maneuvers import (
     SlewManeuver,
 )
 from .presets import PRESETS, create_preset_project
+from .orbit import (
+    KeplerianOrbitDefinition,
+    OrbitDefinition,
+    OrbitStateSeries,
+    OrbitType,
+    TLEOrbitDefinition,
+)
 from .project import Project
 from .solution import AttitudeSolution, EngineeringEvent, Severity
 
@@ -25,6 +32,11 @@ __all__ = [
     "InitialPosition",
     "LimitSetting",
     "Project",
+    "KeplerianOrbitDefinition",
+    "OrbitDefinition",
+    "OrbitStateSeries",
+    "OrbitType",
+    "TLEOrbitDefinition",
     "RepeatMode",
     "ScanManeuver",
     "Severity",

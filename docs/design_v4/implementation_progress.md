@@ -144,3 +144,42 @@ later phases. Each requires its full decision record before production changes.
 
 No final v4 implementation report is created: it would incorrectly imply that
 all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist.
+
+## Phase 2 — COMPLETE: orbit propagation
+
+- Commit: `feat(v4): add orbit propagation with SGP4 and Keplerian fallback`
+  (the exact immutable hash is recorded in the following phase entry and final
+  handoff because a Git commit cannot contain its own hash).
+- Architecture: UI-independent `OrbitPropagator` abstraction with WGS72
+  `SGP4Propagator`, preliminary unperturbed `KeplerianPropagator`, split-JD UTC
+  time utilities, and immutable `OrbitStateSeries` on one relative timebase.
+- Outputs: TEME/TEME-like SI states, Phase 1 ECEF states, WGS84 geodetic satellite
+  coordinates, wrapped and analytically unwrapped longitudes, and the Phase 1
+  Earth-relative VVLH matrix at every sample.
+- SGP4 validation: strict 69-column ASCII input, checksums, matching catalog IDs,
+  valid epoch day, WGS72 initialization, metadata exposure, vectorized evaluation,
+  SI conversion and structured first-failure errors including code and time.
+  The AIAA-2006-6753 Vanguard 1 states at epoch and +360 minutes match the official
+  `tcppver.out` reference within 0.01 m position and 1e-5 m/s velocity.
+- Keplerian validation: mean-anomaly propagation, bounded Newton solve, stable
+  eccentric-anomaly PQW state and standard PQW-to-IJK rotation. Circular closure,
+  near-circular behavior and five-period eccentric conservation all pass the
+  1e-12 relative energy/angular-momentum criteria.
+- Time/persistence: timezone-aware UTC is mandatory; t=0 maps exactly to scenario
+  epoch. Negative offsets, midnight, leap day and microseconds are tested.
+  `Project.orbit` is optional and round-trips TLE or Keplerian definitions; missing
+  orbit remains `None`, so legacy projects do not acquire synthetic geometry.
+- Dependency: added only `sgp4>=2.20,<3`; Python 3.9 lock uses tested `sgp4==2.25`
+  and Python 3.12 validation used 2.27.
+- Tests: 31 Phase 2 tests; 90 targeted Phase 1/2 tests pass. Full suite on both
+  Python 3.9.4 and 3.12.10: **276 passed, 2 skipped**. Existing optional PyVista
+  and STK skips remain. `ruff check src tests` passes.
+- Known limitations: SGP4 TLE validity remains operationally limited around its
+  epoch. The Keplerian propagator deliberately has no J2, drag or precession and
+  treats its user-defined inertial IJK axes as TEME-like solely for the common
+  lightweight Earth-rotation pathway. Phase 1 remains nominal PEF-as-ECEF.
+- Files changed: `pyproject.toml`, `requirements-py39.txt`,
+  `domain/{orbit,project,__init__}.py`, `orbit/{__init__,base,time_utils,
+  sgp4_propagator,keplerian_propagator}.py`,
+  `tests/unit/test_orbit_propagation.py`, and this progress log.
+- Next step: Phase 3 sensor rays, mounting, WGS84 footprint and ground motion.
