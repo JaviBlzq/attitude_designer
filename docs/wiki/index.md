@@ -81,6 +81,15 @@ This wiki is partitioned into targeted modules designed for direct human reading
 * [25. Comprehensive Glossary](25_glossary.md) — AOCS/ADCS acronyms, mathematical symbols, and engineering definitions.
 * [26. Frequently Asked Questions (FAQ)](26_faq.md) — Answers to common modeling, validation, and export questions.
 
+### Part 8: v4 Mission Geometry, Sensors & FMC
+* [27. Orbit Propagation & Ephemeris](27_orbit_propagation.md) — SGP4 TLE propagation, two-body Keplerian fallback, and TEME-to-ECEF transformations.
+* [28. Mission Geometry & WGS84](28_mission_geometry.md) — WGS84 oblate ellipsoid math, closed-form quadratic ray-ellipsoid intersection, and Bowring geodetics.
+* [29. Optical Sensor Model](29_sensor_model.md) — Rectangular and conical FOV payload geometries, mounting rotations (Euler YPR), and boundary ray generation.
+* [30. Ground Footprint & Swaths](30_ground_footprint.md) — Footprint polygon generation, swath width, along-track footprint length, and ground velocity metrics.
+* [31. Forward Motion Compensation (FMC)](31_fmc.md) — Physical principles, Slowdown Factor ($s$), Ground Lock, quintic $C^2$ ramp smoothing, and vector pointing laws.
+* [32. 2D Geographic Ground View](32_2d_ground_view.md) — Equirectangular ground track map, offline Natural Earth coastlines, and antimeridian ($\pm 180^\circ$) segment splitting.
+* [33. 3D Mission Environment View](33_3d_mission_view.md) — Interactive PyVista space environment, WGS84 globe, dynamic sensor frustum, and standard camera presets.
+
 ---
 
 ## Core Technology Stack

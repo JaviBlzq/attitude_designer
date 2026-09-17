@@ -9,6 +9,8 @@ from typing import Optional
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from ..adcs.analysis import analyze_adcs
+from ..adcs.config import AnalysisFidelity
 from ..adcs.feasibility import analyze_project_fmc
 from ..domain.fmc import FMCConfig, FMCMode
 from ..domain.mission import (
@@ -62,24 +64,21 @@ class MissionPipeline:
         self.digest = _configuration_digest(canonical_project)
         self.revision_id = str(self.context.revision_id or self.digest)
         self.request_id = (
-            None
-            if self.context.solve_request_id is None
-            else str(self.context.solve_request_id)
+            None if self.context.solve_request_id is None else str(self.context.solve_request_id)
         )
         self.programmed = None
         self.orbit = None
         self.final_attitude = None
         self.fmc = None
         self.feasibility = None
+        self.legacy_adcs = None
         self.events: list[MissionEvent] = []
 
     def solve(self) -> MissionSolution:
         """Run Program -> Orbit -> nominal geometry -> FMC -> final geometry -> ADCS."""
         fmc_config = self._effective_fmc_config()
         boundaries = (
-            self._fmc_boundaries(fmc_config)
-            if self.project.mission_geometry.enabled
-            else []
+            self._fmc_boundaries(fmc_config) if self.project.mission_geometry.enabled else []
         )
         try:
             self.programmed = generate_solution(self.project, boundaries)
@@ -87,6 +86,15 @@ class MissionPipeline:
             return self._error("INVALID_ATTITUDE_PROGRAM", str(exc), MissionEventDomain.ATTITUDE)
         self._collect_attitude_events()
         if not self.project.mission_geometry.enabled:
+            if self.project.adcs.fidelity == AnalysisFidelity.PRELIMINARY_ADCS:
+                try:
+                    self.legacy_adcs = analyze_adcs(
+                        self.programmed,
+                        self.project.adcs,
+                        self.project.config.boresight_axis,
+                    )
+                except (ValueError, np.linalg.LinAlgError) as exc:
+                    return self._error("ADCS_SOLVE_FAILED", str(exc), MissionEventDomain.ADCS)
             self.events.append(
                 MissionEvent(
                     MissionEventDomain.PIPELINE,
@@ -116,16 +124,14 @@ class MissionPipeline:
             )
         try:
             propagator = self._orbit_propagator()
-            self.orbit = propagator.propagate(
-                self.programmed.time_s, self.project.orbit.epoch_utc
-            )
+            self.orbit = propagator.propagate(self.programmed.time_s, self.project.orbit.epoch_utc)
         except (TLEValidationError, SGP4PropagationError, ValueError, RuntimeError) as exc:
             return self._error("ORBIT_SOLVE_FAILED", str(exc), MissionEventDomain.ORBIT)
         programmed_matrices = ProgrammedAttitudeLaw(self.programmed).evaluate(self.orbit)
         try:
-            self.fmc = FMCLaw(
-                self.project.sensor, programmed_matrices, fmc_config
-            ).solve(self.orbit)
+            self.fmc = FMCLaw(self.project.sensor, programmed_matrices, fmc_config).solve(
+                self.orbit
+            )
         except ValueError as exc:
             return self._error("FMC_SOLVE_FAILED", str(exc), MissionEventDomain.FMC)
         self.final_attitude = MissionAttitudeSolution(
@@ -226,30 +232,22 @@ class MissionPipeline:
             )
 
     def _error(self, code: str, message: str, domain: MissionEventDomain) -> MissionSolution:
-        self.events.append(
-            MissionEvent(domain, MissionEventSeverity.ERROR, code, message)
-        )
+        self.events.append(MissionEvent(domain, MissionEventSeverity.ERROR, code, message))
         return self._build_solution(MissionComputationStatus.PARTIAL_ERROR)
 
     def _build_solution(self, status: MissionComputationStatus) -> MissionSolution:
         self._freeze_programmed_arrays()
         feasibility = self.feasibility
-        adcs = feasibility.adcs if feasibility is not None else None
+        adcs = feasibility.adcs if feasibility is not None else self.legacy_adcs
         geometry = self.fmc.final_geometry if self.fmc is not None else None
         time = (
-            self.programmed.time_s
-            if self.programmed is not None
-            else np.empty(0, dtype=np.float64)
+            self.programmed.time_s if self.programmed is not None else np.empty(0, dtype=np.float64)
         )
         warnings = tuple(
-            event.message
-            for event in self.events
-            if event.severity == MissionEventSeverity.WARNING
+            event.message for event in self.events if event.severity == MissionEventSeverity.WARNING
         )
         errors = tuple(
-            event.message
-            for event in self.events
-            if event.severity == MissionEventSeverity.ERROR
+            event.message for event in self.events if event.severity == MissionEventSeverity.ERROR
         )
         validation = []
         if self.programmed is not None:
@@ -305,9 +303,7 @@ class MissionPipeline:
             "s_max": None,
         }
         if self.programmed is not None:
-            summary["duration_s"] = float(
-                self.programmed.time_s[-1] - self.programmed.time_s[0]
-            )
+            summary["duration_s"] = float(self.programmed.time_s[-1] - self.programmed.time_s[0])
             summary["sample_count"] = len(self.programmed.time_s)
         if self.orbit is not None:
             summary["altitude_min_m"] = float(np.min(self.orbit.alt_m))
@@ -317,6 +313,18 @@ class MissionPipeline:
             summary["valid_footprint_percent"] = float(
                 100.0 * np.mean(self.fmc.final_geometry.valid_center)
             )
+            valid_footprints = [
+                footprint
+                for footprint in self.fmc.final_geometry.footprints
+                if np.isfinite(footprint.swath_width_km)
+            ]
+            if valid_footprints:
+                summary["swath_width_km"] = float(
+                    np.median([item.swath_width_km for item in valid_footprints])
+                )
+                summary["along_track_length_km"] = float(
+                    np.median([item.along_track_length_km for item in valid_footprints])
+                )
         if self.feasibility is not None:
             result = self.feasibility
             summary.update(

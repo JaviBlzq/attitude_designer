@@ -607,3 +607,57 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   tracking, optimization/Monte-Carlo rewrite, STK dependency or automatic `s_max`.
 - Next phase: **Phase 7 — GUI Panels, 2D Basemap & 3D Frustum**. Stopped after
   Phase 6 for review; no merge, release or Phase 7 implementation.
+
+## PHASE 7 COMPLETE — mission GUI, offline 2D map and 3D mission view
+
+- Canonical GUI boundary: `CalculationTask` now invokes only
+  `solve_mission(project, MissionRequestContext)` and publishes one revision-tagged
+  `MissionSolution`. All widgets receive references to that result; legacy v3
+  consumers use its `programmed_attitude` and `adcs` members without re-solving.
+  `belongs_to(revision_id, request_id)` rejects stale worker completion.
+- State machine: `NO_SOLUTION`, `CALCULATING`, `CURRENT`, `STALE` and `ERROR`
+  remain authoritative. Calculating uses an indeterminate progress indicator;
+  stale/calculating views retain and dim the previous result, while all export
+  paths remain disabled until a current, valid revision exists.
+- Inputs: new `OrbitPanel`, `SensorPanel` and `FMCPanel` edit the shared Project.
+  Orbit supports validated TLE/SGP4 and guarded Keplerian elements plus six
+  presets. Sensor supports rectangular/conical FOV and mounting pose. FMC keeps
+  requested slowdown separate from an explicit background `s_max` search and
+  requires a deliberate Apply action. Ground Lock is labelled as acquired-point
+  lock, never target tracking.
+- Presentation: `MissionPresentationModel` formats only `MissionSolution` metrics,
+  including nominal/desired/achieved speed, residual, swath, slowdown and limiting
+  constraint. Geometry, ADCS and combined FMC badges use the common green/amber/red
+  tri-state palette. Basic summary and the four-domain Advanced navigation share
+  the same Project object; mode and camera changes are non-physical.
+- 2D view: `GroundTrackMapWidget` is a native Matplotlib equirectangular map with
+  packaged Natural Earth 1:110m coastlines, no tile/network access, past/future
+  tracks, SSP/course marker, instantaneous footprint, boresight intercept and
+  three bounded swath-trail modes. Track crossings are interpolated at +/-180
+  degrees and footprint polygons are clipped into map-safe pieces. Navigation is
+  display-only and never increments solve requests.
+- 3D view: `MissionViewer3D` retains the native PyVista/VTK backend and builds a
+  WGS84 oblate ellipsoid, 30-degree grid/equator, offline coastline drape, ECEF
+  orbit, spacecraft, frustum and surface footprint. Static meshes are created on
+  solution publication; playback calls `actor.SetUserMatrix()` and mutates
+  preallocated PolyData points. Six camera presets and layer visibility controls
+  are view-only. Off-Earth frusta truncate and turn amber.
+- Synchronization: one `PlaybackController.time_changed` signal drives map,
+  viewer, plots, timeline, MET and UTC/latitude/longitude/altitude telemetry.
+  The timeline has an independent cyan FMC lane with hatched quintic ramps.
+  Plots include mission ground speed, effective slowdown and wheel torque pages.
+- Offline/help assets: `resources/basemap/coastlines_110m.npz` is packaged, with a
+  reproducible Natural Earth GeoJSON conversion script. ORB01–ORB08,
+  SEN01–SEN06 and FMC01–FMC08 are registered in the centralized help catalog.
+- Automated validation: **18 new Phase 7 GUI/unit tests** cover formatting,
+  revision identity, panels, TLE checksums, requested-vs-s_max behavior,
+  antimeridian track/polygon handling, offline coastlines, shared cursor/state,
+  non-physical navigation, FMC timeline rendering, responsive sizes and VTK user
+  transforms. Full suite: **408 passed, 2 skipped** on both Python **3.9.4** and
+  **3.12.10**.
+- Manual status: the six interactive workflows remain an operator acceptance
+  activity. Headless tests exercise their data/state paths, but no claim is made
+  here for observed GPU frame rate, ten-minute memory stability or visual quality
+  on a physical display.
+- Scope: no target/AOI tracking, new propagation, ray tracing, FMC law or ADCS
+  solver was added to UI code. No merge or release was performed.

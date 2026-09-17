@@ -8,6 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..domain.fmc import FMCMode
 from ..domain.maneuvers import CustomManeuver, HoldManeuver, ScanManeuver, SlewManeuver
 from ..domain.project import Project
 from ..engine.overlap import AxisInterval, find_overlaps
@@ -28,8 +29,8 @@ class TimelineWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(88)
-        self.setMaximumHeight(112)
+        self.setMinimumHeight(104)
+        self.setMaximumHeight(128)
         self.project: typing.Optional[Project] = None
         self.current_time_s = 0.0
         self.duration_s = 120.0
@@ -129,6 +130,7 @@ class TimelineWidget(QWidget):
             ("Roll", COLOR_ROLL, 16.0),
             ("Pitch", COLOR_PITCH, 34.0),
             ("Yaw", COLOR_YAW, 52.0),
+            ("FMC", "#06b6d4", 70.0),
         ]
 
         # Channel labels & horizontal lanes
@@ -255,6 +257,37 @@ class TimelineWidget(QWidget):
             painter.setBrush(QBrush(QColor("#ef4444"), Qt.BrushStyle.DiagCrossPattern))
             painter.drawRect(QRectF(x0, y, max(x1 - x0, 2.0), lane_height))
 
+        # FMC is an independent pointing overlay, not a Pitch maneuver block.
+        fmc = self.project.fmc if self.project is not None else None
+        if (
+            fmc is not None
+            and fmc.enabled
+            and fmc.mode != FMCMode.OFF
+            and fmc.end_time_s >= self.view_start_s
+            and fmc.start_time_s <= self.view_end_s
+        ):
+            start = max(fmc.start_time_s, self.view_start_s)
+            end = min(fmc.end_time_s, self.view_end_s)
+            x0 = left + (start - self.view_start_s) / view_span * width
+            x1 = left + (end - self.view_start_s) / view_span * width
+            rect = QRectF(x0, 71.0, max(x1 - x0, 2.0), lane_height - 2.0)
+            painter.setPen(QPen(QColor("#22d3ee"), 1))
+            painter.setBrush(QColor("#0891b2"))
+            painter.drawRoundedRect(rect, 2.0, 2.0)
+            ramp = min(fmc.transition_time_s, max(0.0, (end - start) / 2.0))
+            ramp_width = ramp / view_span * width
+            painter.setBrush(QBrush(QColor("#67e8f9"), Qt.BrushStyle.BDiagPattern))
+            painter.drawRect(QRectF(x0, 71.0, ramp_width, lane_height - 2.0))
+            painter.drawRect(QRectF(max(x0, x1 - ramp_width), 71.0, ramp_width, lane_height - 2.0))
+            if rect.width() > 60:
+                label = (
+                    "GROUND LOCK"
+                    if fmc.mode == FMCMode.GROUND_LOCK
+                    else f"SLOWDOWN {100.0 * fmc.slowdown_factor:.0f}%"
+                )
+                painter.setPen(QColor("#ecfeff"))
+                painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+
         # Time ticks (0s, Mid, End)
         time_font = QFont("Segoe UI", 7)
         painter.setFont(time_font)
@@ -271,7 +304,7 @@ class TimelineWidget(QWidget):
         cursor_color = QColor("#f8fafc")
         painter.setPen(QPen(cursor_color, 1.5))
         if self.view_start_s <= self.current_time_s <= self.view_end_s:
-            painter.drawLine(QPointF(cx, 8.0), QPointF(cx, 72.0))
+            painter.drawLine(QPointF(cx, 8.0), QPointF(cx, 90.0))
             # Cursor handle
             painter.setBrush(cursor_color)
             painter.setPen(Qt.PenStyle.NoPen)

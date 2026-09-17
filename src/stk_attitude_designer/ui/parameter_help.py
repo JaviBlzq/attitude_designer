@@ -616,6 +616,52 @@ _DATA = (
         "Pointing Error Terms",
         "Relative uncertainty [%] on RSS budget terms [arcsec], not time-dependent wheel jitter. Normal spread is sigma; uniform spread is half-width.",
     ),
+    (
+        "ORB01",
+        "Orbit Source",
+        "Selects SGP4 propagation from TLE or analytical two-body Keplerian propagation.",
+    ),
+    ("ORB02", "TLE Line 1", "Standard 69-character NORAD TLE line 1, including its checksum."),
+    ("ORB03", "TLE Line 2", "Standard 69-character NORAD TLE line 2, including its checksum."),
+    (
+        "ORB04",
+        "Semi-major Axis",
+        "Orbit semi-major axis measured from Earth center; must exceed 6378.137 km.",
+    ),
+    ("ORB05", "Orbit Eccentricity", "Elliptic orbit shape parameter in the interval [0, 1)."),
+    ("ORB06", "Orbit Inclination", "Angle between the orbital and equatorial planes [0–180 deg]."),
+    ("ORB07", "RAAN", "Right ascension of the ascending node [deg]."),
+    ("ORB08", "Argument of Perigee", "Angle from ascending node to periapsis [deg]."),
+    ("SEN01", "Sensor Geometry", "Selects rectangular or conical optical field-of-view geometry."),
+    ("SEN02", "Across-Track FOV", "Full field of view across the flight direction [deg]."),
+    ("SEN03", "Along-Track FOV", "Full field of view along the flight direction [deg]."),
+    ("SEN04", "Cone Half-Angle", "Angular radius of a conical optical field of view [deg]."),
+    ("SEN05", "Mounting Rotation", "Euler YPR rotation from Sensor frame into Body frame [deg]."),
+    ("SEN06", "Mounting Offset", "Optical nodal-point translation in body coordinates [m]."),
+    (
+        "FMC01",
+        "FMC Mode",
+        "Forward Motion Compensation mode: Off, Slowdown Factor, or Ground Lock.",
+    ),
+    (
+        "FMC02",
+        "Slowdown Factor",
+        "Requested fractional reduction in along-track footprint speed [0–1].",
+    ),
+    ("FMC03", "Ground Lock", "Holds the acquired ground intercept; this is not target tracking."),
+    ("FMC04", "FMC Window", "Mission interval during which FMC pointing is active [s]."),
+    ("FMC05", "Transition Ramp", "Duration of each quintic C2 acquisition and release ramp [s]."),
+    ("FMC06", "Max Off-Nadir Pitch", "Safety limit on FMC off-nadir pointing angle [deg]."),
+    (
+        "FMC07",
+        "Achieved Ground Speed",
+        "Ground speed measured from the solved WGS84 footprint series.",
+    ),
+    (
+        "FMC08",
+        "Maximum Feasible Slowdown",
+        "On-demand actuator-limited slowdown recommendation; never applied automatically.",
+    ),
 )
 
 

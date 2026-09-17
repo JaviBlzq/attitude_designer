@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from .._compat import compat_zip as zip
 from ..domain.limits import AttitudeLimits
+from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution, EventType
 from .parameter_help import bind_parameter_help
 from .theme import (
@@ -40,6 +41,7 @@ class PlotPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.solution: typing.Optional[AttitudeSolution] = None
+        self.mission_solution: typing.Optional[MissionSolution] = None
         self.limits: typing.Optional[AttitudeLimits] = None
         self.current_time = 0.0
 
@@ -47,9 +49,9 @@ class PlotPanel(QWidget):
         self.canvases: list[FigureCanvasQTAgg] = []
         self.figures: list[Figure] = []
         self.axes: list[mpl.axes.Axes] = []
-        self.cursors: list[typing.Optional[mpl.lines.Line2D]] = [None] * 4
-        self._backgrounds: list[typing.Optional[object]] = [None] * 4
-        self._dirty_pages = set(range(4))
+        self.cursors: list[typing.Optional[mpl.lines.Line2D]] = [None] * 7
+        self._backgrounds: list[typing.Optional[object]] = [None] * 7
+        self._dirty_pages = set(range(7))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -120,6 +122,9 @@ class PlotPanel(QWidget):
             ("Angular Rate", "Angular Rates & Body Velocities"),
             ("Angular Acceleration", "Angular Accelerations"),
             ("Body Kinematics", "Physical Body Kinematics & Jerk"),
+            ("Ground Motion", "Nominal, Desired & Achieved Ground Speeds"),
+            ("FMC", "Effective FMC Slowdown"),
+            ("RW Torque", "Reaction Wheel Torque Demand"),
         ]
 
         for page_index, (tab_name, _) in enumerate(pages_config):
@@ -154,18 +159,31 @@ class PlotPanel(QWidget):
             widget.setVisible(not basic)
         self.tabs.setTabVisible(2, not basic)
         self.tabs.setTabVisible(3, not basic)
-        if basic and self.tabs.currentIndex() > 1:
+        for page in (4, 5, 6):
+            self.tabs.setTabVisible(page, True)
+        if basic and self.tabs.currentIndex() in (2, 3):
             self.tabs.setCurrentIndex(0)
 
     def set_solution(
-        self, solution: AttitudeSolution, limits: typing.Optional[AttitudeLimits] = None
+        self,
+        solution: typing.Union[AttitudeSolution, MissionSolution],
+        limits: typing.Optional[AttitudeLimits] = None,
     ) -> None:
-        self.solution = solution
+        if isinstance(solution, MissionSolution):
+            self.mission_solution = solution
+            self.solution = solution.programmed_attitude
+        else:
+            self.mission_solution = None
+            self.solution = solution
         self.limits = limits
-        self._redraw()
+        if self.solution is not None:
+            self._redraw()
+        else:
+            self.clear_solution()
 
     def clear_solution(self) -> None:
         self.solution = None
+        self.mission_solution = None
         for axis, canvas in zip(self.axes, self.canvases, strict=True):
             axis.clear()
             apply_plot_theme(canvas.figure, axis)
@@ -219,7 +237,7 @@ class PlotPanel(QWidget):
         body_signals += (np.linalg.norm(body_values, axis=1),)
         body_labels = ("p (body X)", "q (body Y)", "r (body Z)", ("‖ω‖", "‖α‖", "‖jerk‖")[body_idx])
 
-        return [
+        datasets = [
             (
                 (s.roll_deg, s.pitch_deg, s.yaw_deg),
                 ("Roll", "Pitch", "Yaw"),
@@ -245,6 +263,52 @@ class PlotPanel(QWidget):
                 f"Body {('Rate', 'Accel', 'Jerk')[body_idx]}",
             ),
         ]
+        mission = self.mission_solution
+        empty = np.full(len(s.time_s), np.nan)
+        if mission is not None and mission.fmc is not None:
+            fmc = mission.fmc
+            datasets.extend(
+                [
+                    (
+                        (
+                            fmc.nominal_ground_speed_m_s / 1000.0,
+                            fmc.desired_ground_speed_m_s / 1000.0,
+                            fmc.achieved_ground_speed_m_s / 1000.0,
+                        ),
+                        ("Nominal", "Desired", "Achieved"),
+                        "km/s",
+                        "Ground Speed",
+                    ),
+                    (
+                        (fmc.effective_slowdown,),
+                        ("Effective slowdown",),
+                        "-",
+                        "FMC Slowdown",
+                    ),
+                ]
+            )
+        else:
+            datasets.extend(
+                [
+                    (
+                        (empty, empty, empty),
+                        ("Nominal", "Desired", "Achieved"),
+                        "km/s",
+                        "Ground Speed",
+                    ),
+                    ((empty,), ("Effective slowdown",), "-", "FMC Slowdown"),
+                ]
+            )
+        if mission is not None and mission.adcs is not None:
+            torque = tuple(
+                mission.adcs.wheel_torque_Nm[:, index] * 1000.0
+                for index in range(len(mission.adcs.wheel_names))
+            )
+            torque_labels = mission.adcs.wheel_names
+        else:
+            torque, torque_labels = (empty,), ("No ADCS data",)
+        datasets.append((torque, torque_labels, "mN·m", "Wheel Torque"))
+        return datasets
 
     def _draw_page(self, page_index: int) -> None:
         if self.solution is None or page_index < 0 or page_index >= len(self.axes):
@@ -257,10 +321,9 @@ class PlotPanel(QWidget):
         ax.clear()
         apply_plot_theme(fig, ax)
         lines_plotted = 0
-        colors = (COLOR_ROLL, COLOR_PITCH, COLOR_YAW, "#f8fafc")
-        for index, (values, label, color) in enumerate(
-            zip(signals, labels, colors[: len(signals)], strict=True)
-        ):
+        colors = (COLOR_ROLL, COLOR_PITCH, COLOR_YAW, "#f8fafc", "#22d3ee", "#a78bfa")
+        for index, (values, label) in enumerate(zip(signals, labels, strict=True)):
+            color = colors[index % len(colors)]
             if index >= 3 or self.axis_checks[index].isChecked():
                 ax.plot(
                     s.time_s,

@@ -36,7 +36,10 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-stk_attitude_designer = ["ui/parameter_help_catalog.json"]
+stk_attitude_designer = [
+  "ui/parameter_help_catalog.json",
+  "resources/basemap/coastlines_110m.npz",
+]
 
 [tool.setuptools.dynamic]
 version = {attr = "stk_attitude_designer.__version__"}

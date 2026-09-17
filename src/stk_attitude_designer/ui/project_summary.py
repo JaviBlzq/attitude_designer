@@ -9,8 +9,10 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 from ..adcs.config import AnalysisFidelity
 from ..adcs.inertia import InertiaMode
 from ..adcs.solution import AdcsSolution
+from ..domain.mission import MissionSolution
 from ..domain.project import Project
 from ..domain.solution import AttitudeSolution
+from .mission_presentation import MissionPresentationModel
 
 
 class ProjectSummaryWidget(QFrame):
@@ -57,6 +59,20 @@ class ProjectSummaryWidget(QFrame):
         )
         layout.addWidget(self.lbl_feasibility)
 
+        self.lbl_geometry = QLabel("GEO N/A")
+        self.lbl_fmc = QLabel("FMC N/A")
+        for badge in (self.lbl_geometry, self.lbl_fmc):
+            badge.setStyleSheet(
+                "background-color:#334155; color:#cbd5e1; padding:2px 7px; "
+                "border-radius:3px; font-weight:700;"
+            )
+            layout.addWidget(badge)
+
+        self.lbl_mission_result = QLabel("Mission geometry disabled")
+        self.lbl_mission_result.setWordWrap(True)
+        self.lbl_mission_result.setStyleSheet("color:#94a3b8; font-size:10px;")
+        layout.addWidget(self.lbl_mission_result, 1)
+
         layout.addStretch()
 
     def update_project(
@@ -64,10 +80,13 @@ class ProjectSummaryWidget(QFrame):
         project: Project,
         solution: typing.Optional[AttitudeSolution] = None,
         adcs_solution: typing.Optional[AdcsSolution] = None,
+        mission_solution: typing.Optional[MissionSolution] = None,
     ):
         # Mission
         cfg = project.config
-        self.lbl_mission.setText(f"Duration: {cfg.duration_s:.1f} s | Step: {cfg.calculation_dt_s:.2f} s")
+        self.lbl_mission.setText(
+            f"Duration: {cfg.duration_s:.1f} s | Step: {cfg.calculation_dt_s:.2f} s"
+        )
 
         # Spacecraft Mass & Mode
         adcs = project.adcs
@@ -143,4 +162,23 @@ class ProjectSummaryWidget(QFrame):
             self.lbl_feasibility.setText("CALCULATING...")
             self.lbl_feasibility.setStyleSheet(
                 "background-color: #1e293b; color: #38bdf8; padding: 2px 8px; border-radius: 3px; font-weight: 600;"
+            )
+
+        if mission_solution is None or not mission_solution.mission_geometry_enabled:
+            badges = (("GEO N/A", "#334155"), ("FMC N/A", "#334155"))
+            self.lbl_mission_result.setText("Mission geometry disabled")
+        else:
+            presentation = MissionPresentationModel(mission_solution)
+            geometry, _, fmc = presentation.tri_state_badges
+            badges = ((f"GEO {geometry.text}", geometry.color), (f"FMC {fmc.text}", fmc.color))
+            self.lbl_mission_result.setText(
+                f"Ground {presentation.nominal_ground_speed_str} → "
+                f"{presentation.achieved_ground_speed_str} | Swath {presentation.swath_width_str} | "
+                f"Limit: {presentation.limiting_constraint_str}"
+            )
+        for label, (text, color) in zip((self.lbl_geometry, self.lbl_fmc), badges):
+            label.setText(text)
+            label.setStyleSheet(
+                f"background-color:{color}; color:#ffffff; padding:2px 7px; "
+                "border-radius:3px; font-weight:700;"
             )

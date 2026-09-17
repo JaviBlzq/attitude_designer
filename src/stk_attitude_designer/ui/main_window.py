@@ -10,6 +10,7 @@ import traceback
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
@@ -23,6 +24,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QProgressBar,
+    QScrollArea,
     QSizePolicy,
     QSlider,
     QSplitter,
@@ -34,15 +37,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..adcs.analysis import analyze_adcs
 from ..adcs.config import AnalysisFidelity
 from ..adcs.monte_carlo import run_monte_carlo
 from ..adcs.optimization import optimize_project
+from ..adcs.optimizer import maximum_feasible_slowdown
 from ..domain.maneuvers import HoldManeuver
+from ..domain.mission import MissionRequestContext, MissionSolution
 from ..domain.presets import PRESETS, create_preset_project
-from ..domain.project import ProgramMode, Project
+from ..domain.project import MissionGeometryConfig, ProgramMode, Project
 from ..domain.solution import Severity
-from ..engine.timeline import generate_solution
 from ..exporters import (
     load_project,
     save_project,
@@ -52,20 +55,26 @@ from ..exporters import (
     write_engineering_summary,
 )
 from ..logger import get_log_file_path
+from ..pipeline import solve_mission
 from ..resources import resource_path
 from ..stk import send_attitude_to_stk, stk_api_available, write_attitude_file
 from ..viewer import AttitudeViewer, PlaybackController
 from .adcs_panel import AdcsPanel
 from .export_dialog import PreExportDialog
 from .form_edits import merge_form_edits
+from .fmc_panel import FMCPanel
 from .limits_panel import LimitsPanel
 from .maneuver_editor import ManeuverEditor
 from .maneuver_list import ManeuverList
 from .metrics_panel import MetricsPanel
 from .mission_panel import MissionPanel
+from .mission_presentation import MissionPresentationModel
+from .map_2d_widget import GroundTrackMapWidget
+from .orbit_panel import OrbitPanel
 from .parameter_help import bind_parameter_help, install_parameter_help
 from .plot_panel import PlotPanel
 from .project_summary import ProjectSummaryWidget
+from .sensor_panel import SensorPanel
 from .solution_state import SolutionState
 from .theme import APP_STYLESHEET
 from .timeline_widget import TimelineWidget
@@ -78,21 +87,21 @@ class WorkerSignals(QObject):
 
 
 class CalculationTask(QRunnable):
-    def __init__(self, request_id: int, project: Project):
+    def __init__(self, request_id: int, project: Project, revision_id: int = 0):
         super().__init__()
         self.request_id = request_id
+        self.revision_id = revision_id
         self.project = project
         self.signals = WorkerSignals()
 
     def run(self):
         try:
-            solution = generate_solution(self.project)
-            adcs_solution = (
-                analyze_adcs(solution, self.project.adcs, self.project.config.boresight_axis)
-                if self.project.adcs.fidelity == AnalysisFidelity.PRELIMINARY_ADCS
-                else None
+            solution = solve_mission(
+                self.project,
+                MissionRequestContext(
+                    revision_id=str(self.revision_id), solve_request_id=str(self.request_id)
+                ),
             )
-            solution = (solution, adcs_solution)
             error = ""
         except Exception:  # noqa: BLE001 - worker boundary reports all calculation failures
             solution = None
@@ -142,6 +151,7 @@ class MainWindow(QMainWindow):
             maneuvers=[HoldManeuver("Nominal hold", duration_s=120)],
             program_mode=ProgramMode.SEQUENTIAL,
         )
+        self.mission_solution: typing.Optional[MissionSolution] = None
         self.solution = None
         self.adcs_solution = None
         self.monte_carlo_result = None
@@ -156,9 +166,11 @@ class MainWindow(QMainWindow):
             "monte_carlo": None,
             "optimization": None,
         }
+        self._smax_request_id = 0
         self._dirty = False
         self._inputs_valid = True
         self._tasks = []
+        self._loading_ui = False
         self.pool = QThreadPool.globalInstance()
 
         self.debounce = QTimer(self)
@@ -187,6 +199,10 @@ class MainWindow(QMainWindow):
         self.editor = ManeuverEditor()
         self.metrics_panel = MetricsPanel()
         self.adcs_panel = AdcsPanel()
+        self.orbit_panel = OrbitPanel()
+        self.sensor_panel = SensorPanel()
+        self.fmc_panel = FMCPanel()
+        self.mission_geometry_enabled = QCheckBox("Enable v4 Mission Geometry")
 
         # Connect list selection to editor and metrics
         def _on_selection(m):
@@ -200,6 +216,11 @@ class MainWindow(QMainWindow):
         for panel in (self.mission, self.maneuver_list, self.limits):
             panel.changed.connect(self._ui_changed)
         self.adcs_panel.changed.connect(self._ui_changed)
+        self.mission_geometry_enabled.toggled.connect(self._ui_changed)
+        self.orbit_panel.changed.connect(self._ui_changed)
+        self.sensor_panel.changed.connect(self._ui_changed)
+        self.fmc_panel.changed.connect(self._ui_changed)
+        self.fmc_panel.s_max_requested.connect(self.run_s_max)
         self.adcs_panel.monte_carlo_requested.connect(self.run_monte_carlo)
         self.adcs_panel.monte_carlo_cancel_requested.connect(
             lambda: self._cancel_study("monte_carlo")
@@ -261,14 +282,53 @@ class MainWindow(QMainWindow):
 
         left_tabs = QTabWidget()
         left_tabs.addTab(tab_maneuvers, "Attitude Program")
-        left_tabs.addTab(self.mission, "Mission & STK")
-        left_tabs.addTab(self.limits, "Limits")
+        geometry_contents = QWidget()
+        geometry_layout = QVBoxLayout(geometry_contents)
+        geometry_layout.addWidget(self.mission)
+        geometry_layout.addWidget(self.mission_geometry_enabled)
+        geometry_layout.addWidget(self.orbit_panel)
+        geometry_layout.addWidget(self.sensor_panel)
+        geometry_layout.addWidget(self.fmc_panel)
+        geometry_layout.addStretch()
+        geometry_scroll = QScrollArea()
+        geometry_scroll.setWidgetResizable(True)
+        geometry_scroll.setWidget(geometry_contents)
+        left_tabs.addTab(geometry_scroll, "Mission Geometry")
+
+        spacecraft_contents = QWidget()
+        spacecraft_layout = QVBoxLayout(spacecraft_contents)
+        spacecraft_layout.addWidget(self.limits)
+        open_adcs = QPushButton("Open Spacecraft / ADCS workspace")
+        open_adcs.clicked.connect(lambda: analysis_tabs.setCurrentIndex(1))
+        spacecraft_layout.addWidget(open_adcs)
+        spacecraft_layout.addStretch()
+        spacecraft_scroll = QScrollArea()
+        spacecraft_scroll.setWidgetResizable(True)
+        spacecraft_scroll.setWidget(spacecraft_contents)
+        left_tabs.addTab(spacecraft_scroll, "Spacecraft & ADCS")
+
+        studies = QWidget()
+        studies_layout = QVBoxLayout(studies)
+        studies_layout.addWidget(QLabel("Mission studies run from the ADCS workspace."))
+        for label, page in (("Open Optimization", 3), ("Open Monte Carlo", 4)):
+            button = QPushButton(label)
+            button.clicked.connect(
+                lambda checked=False, index=page: (
+                    analysis_tabs.setCurrentIndex(1),
+                    self.adcs_panel.tabs.setCurrentIndex(index),
+                )
+            )
+            studies_layout.addWidget(button)
+        studies_layout.addStretch()
+        left_tabs.addTab(studies, "Mission Studies")
 
         # 2. Center: Project Summary Bar + Attitude and ADCS workspaces
         self.plots = PlotPanel()
+        self.map_view = GroundTrackMapWidget()
         analysis_tabs = QTabWidget()
         analysis_tabs.addTab(self.plots, "ATTITUDE")
         analysis_tabs.addTab(self.adcs_panel, "ADCS / PAYLOAD / POWER")
+        analysis_tabs.addTab(self.map_view, "2D GROUND VIEW")
 
         self.project_summary = ProjectSummaryWidget(self)
 
@@ -334,8 +394,11 @@ class MainWindow(QMainWindow):
             "font-family: monospace; font-size: 11px; font-weight: bold; min-width: 135px;"
         )
 
+        self.mission_telemetry = QLabel("UTC: — | Lat: — | Lon: — | Alt: —")
+        self.mission_telemetry.setStyleSheet("font-family: monospace; font-size: 10px;")
+
         self.speed = QComboBox()
-        self.speed.addItems(["0.25x", "0.5x", "1x", "2x", "4x"])
+        self.speed.addItems(["0.25x", "0.5x", "1x", "2x", "4x", "10x", "100x"])
         self.speed.setCurrentText("1x")
         self.speed.setToolTip("Playback playback rate multiplier")
         self.speed.setFixedWidth(65)
@@ -357,6 +420,11 @@ class MainWindow(QMainWindow):
             "QPushButton#exportSTK:hover { background-color: #1d4ed8; }"
             "QPushButton#exportSTK:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }"
         )
+        self.calculation_spinner = QProgressBar()
+        self.calculation_spinner.setRange(0, 0)
+        self.calculation_spinner.setMaximumWidth(54)
+        self.calculation_spinner.setTextVisible(False)
+        self.calculation_spinner.setVisible(False)
 
         controls = QHBoxLayout()
         controls.setContentsMargins(6, 4, 6, 4)
@@ -370,8 +438,10 @@ class MainWindow(QMainWindow):
             self.stop_btn,
             self.slider,
             self.time_label,
+            self.mission_telemetry,
             self.speed,
             self.loop,
+            self.calculation_spinner,
             self.status_button,
             self.export_button,
         ):
@@ -529,9 +599,10 @@ class MainWindow(QMainWindow):
         self.adcs_panel.advanced.setChecked(advanced)
         self.adcs_panel.advanced.blockSignals(False)
         self.adcs_panel.advanced.setVisible(False)
-        self.left_tabs.setTabVisible(1, advanced)
-        self.left_tabs.setTabVisible(2, advanced)
+        for tab_index in (1, 2, 3):
+            self.left_tabs.setTabVisible(tab_index, advanced)
         self.analysis_tabs.setTabVisible(1, advanced)
+        self.analysis_tabs.setTabVisible(2, True)
         self.editor.set_basic_mode(not advanced)
         self.plots.set_basic_mode(not advanced)
         cols = (10, 11, 12, 13, 14)
@@ -623,6 +694,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Loaded preset: {preset_name}", 4000)
 
     def load_into_ui(self):
+        self._loading_ui = True
         self.setWindowTitle(
             f"STK Attitude Designer — {self.project.config.project_name}"
             + (" *" if self._dirty else "")
@@ -630,6 +702,10 @@ class MainWindow(QMainWindow):
         self.mission.load(self.project.config)
         self.limits.load(self.project.limits)
         self.adcs_panel.load(self.project.adcs)
+        self.mission_geometry_enabled.setChecked(self.project.mission_geometry.enabled)
+        self.orbit_panel.load(self.project.orbit)
+        self.sensor_panel.load(self.project.sensor)
+        self.fmc_panel.load(self.project.fmc, self.project.config.duration_s)
         self._advanced_fidelity_changed(self.project.adcs.fidelity.value)
         self.maneuver_list.load(
             self.project.maneuvers,
@@ -654,16 +730,22 @@ class MainWindow(QMainWindow):
         self.mode_tabs.setCurrentIndex(1 if self.project.adcs.advanced_mode else 0)
         self.mode_tabs.blockSignals(False)
         self._set_analysis_mode(self.mode_tabs.currentIndex())
-        self.project_summary.update_project(self.project, self.solution, self.adcs_solution)
+        self.project_summary.update_project(
+            self.project, self.solution, self.adcs_solution, self.mission_solution
+        )
         install_parameter_help(self)
 
         projected = deepcopy(self.project)
         self.mission.apply(projected.config)
         self.limits.apply(projected.limits)
         self.adcs_panel.apply(projected.adcs)
+        self._apply_mission_geometry(projected)
         self._form_snapshot = projected.to_dict()
+        self._loading_ui = False
 
     def _ui_changed(self):
+        if self._loading_ui:
+            return
         # Invalidate immediately, before parsing or the debounce window.  A worker
         # for the previous revision must never make an edited project current.
         self._project_revision += 1
@@ -683,6 +765,8 @@ class MainWindow(QMainWindow):
         if had_optimization:
             self.adcs_panel.optimization.set_error("Result is outdated after project edits.")
         self._request_id += 1
+        self._smax_request_id += 1
+        self.fmc_panel.set_s_max(None)
         self.debounce.stop()
         self._set_solution_state(
             SolutionState.STALE if self.solution is not None else SolutionState.NO_SOLUTION,
@@ -693,6 +777,7 @@ class MainWindow(QMainWindow):
             self.mission.apply(projected.config)
             self.limits.apply(projected.limits)
             self.adcs_panel.apply(projected.adcs)
+            self._apply_mission_geometry(projected)
             displayed = projected.to_dict()
             candidate = Project.from_dict(
                 merge_form_edits(
@@ -713,6 +798,10 @@ class MainWindow(QMainWindow):
         self.project.config = candidate.config
         self.project.limits = candidate.limits
         self.project.adcs = candidate.adcs
+        self.project.orbit = candidate.orbit
+        self.project.sensor = candidate.sensor
+        self.project.fmc = candidate.fmc
+        self.project.mission_geometry = candidate.mission_geometry
         self.adcs_panel._config = self.project.adcs
         self._form_snapshot = displayed
         self._inputs_valid = True
@@ -723,8 +812,16 @@ class MainWindow(QMainWindow):
         self.playback.configure(self.project.config.duration_s, self.project.config.preview_fps)
         self.timeline_widget.set_project(self.project)
         self.maneuver_list.scenario_duration = self.project.config.duration_s
-        self.project_summary.update_project(self.project, self.solution, self.adcs_solution)
+        self.project_summary.update_project(
+            self.project, self.solution, self.adcs_solution, self.mission_solution
+        )
         self.schedule_regeneration()
+
+    def _apply_mission_geometry(self, project: Project) -> None:
+        project.mission_geometry = MissionGeometryConfig(self.mission_geometry_enabled.isChecked())
+        self.orbit_panel.apply(project)
+        self.sensor_panel.apply(project)
+        self.fmc_panel.apply(project)
 
     def schedule_regeneration(self):
         if not self._inputs_valid:
@@ -737,8 +834,12 @@ class MainWindow(QMainWindow):
         self.debounce.start()
 
     def regenerate(self):
-        logger.debug("Regenerating attitude solution (request_id=%d, revision=%d)", self._request_id, self._project_revision)
-        task = CalculationTask(self._request_id, deepcopy(self.project))
+        logger.debug(
+            "Regenerating attitude solution (request_id=%d, revision=%d)",
+            self._request_id,
+            self._project_revision,
+        )
+        task = CalculationTask(self._request_id, deepcopy(self.project), self._project_revision)
         task.signals.complete.connect(self._calculated)
         self._tasks.append(task)
         self.pool.start(task)
@@ -752,27 +853,62 @@ class MainWindow(QMainWindow):
         if request_id != self._request_id:
             return
         if error:
-            logger.error("Calculation failed for request %d: %s", request_id, error.splitlines()[-1])
+            logger.error(
+                "Calculation failed for request %d: %s", request_id, error.splitlines()[-1]
+            )
             self._set_solution_state(
                 SolutionState.ERROR,
                 "Calculation failed — " + error.splitlines()[-1],
                 error.splitlines()[-1],
             )
-            self.project_summary.update_project(self.project, None, None)
+            self.project_summary.update_project(self.project, None, None, None)
             return
 
-        self.solution, self.adcs_solution = solution
+        # The tuple branch is retained only for third-party v3 callers invoking
+        # this private slot directly; background workers always return MissionSolution.
+        if isinstance(solution, MissionSolution):
+            if not solution.belongs_to(str(self._project_revision), str(request_id)):
+                logger.info("Discarded stale mission result for request %d", request_id)
+                return
+            self.mission_solution = solution
+            self.solution = solution.programmed_attitude
+            self.adcs_solution = solution.adcs
+        else:
+            self.solution, self.adcs_solution = solution
+            self.mission_solution = None
         self._solution_revision = self._project_revision
+        if self.mission_solution is not None and self.mission_solution.errors:
+            self._set_solution_state(
+                SolutionState.ERROR,
+                "Mission calculation returned a partial error — " + self.mission_solution.errors[0],
+                self.mission_solution.errors[0],
+            )
+            return
         self.solution_state = SolutionState.CURRENT
-        logger.info("Attitude calculation completed for request %d (revision %d)", request_id, self._solution_revision)
-        self.viewer.set_solution(self.solution)
-        self.plots.set_solution(self.solution, self.project.limits)
+        logger.info(
+            "Attitude calculation completed for request %d (revision %d)",
+            request_id,
+            self._solution_revision,
+        )
+        published = self.mission_solution or self.solution
+        self.viewer.set_solution(published)
+        self.map_view.set_solution(self.mission_solution)
+        self.plots.set_solution(published, self.project.limits)
         self.adcs_panel.set_solution(self.adcs_solution)
         self.timeline_widget.set_project(self.project)
         self.metrics_panel.set_solution(self.solution)
         self.timeline_widget.set_solution(self.solution)
         self.maneuver_list.set_solution(self.solution)
-        self.project_summary.update_project(self.project, self.solution, self.adcs_solution)
+        presentation = (
+            MissionPresentationModel(self.mission_solution)
+            if self.mission_solution is not None
+            else None
+        )
+        self.sensor_panel.set_presentation(presentation)
+        self.fmc_panel.set_presentation(presentation)
+        self.project_summary.update_project(
+            self.project, self.solution, self.adcs_solution, self.mission_solution
+        )
         if self.editor.maneuver:
             self.metrics_panel.set_maneuver(self.editor.maneuver)
 
@@ -803,6 +939,7 @@ class MainWindow(QMainWindow):
             "background:#052e16; color:#86efac; padding:5px 9px; border:1px solid #166534;"
         )
         self.plots.setEnabled(True)
+        self.map_view.setEnabled(True)
         self.viewer.setEnabled(True)
         self.adcs_panel.set_results_stale(False)
         self._update_export_actions(enabled)
@@ -811,6 +948,7 @@ class MainWindow(QMainWindow):
     def _set_solution_state(self, state: SolutionState, message: str, details: str = "") -> None:
         """Update validity messaging and every solution-dependent action together."""
         self.solution_state = state
+        self.calculation_spinner.setVisible(state == SolutionState.CALCULATING)
         stale = self.solution is not None and state != SolutionState.CURRENT
         outdated = state != SolutionState.CURRENT
         if state == SolutionState.CALCULATING:
@@ -840,12 +978,15 @@ class MainWindow(QMainWindow):
         )
         self.plots.setEnabled(not outdated)
         self.viewer.setEnabled(not outdated)
+        self.map_view.setEnabled(not outdated)
         self.adcs_panel.set_results_stale(outdated)
-        if state != SolutionState.CURRENT:
+        if state in (SolutionState.NO_SOLUTION, SolutionState.ERROR):
             self.timeline_widget.set_solution(None)
             self.maneuver_list.set_solution(None)
             self.metrics_panel.set_solution(None)
-            self.project_summary.update_project(self.project, None, None)
+            self.sensor_panel.set_presentation(None)
+            self.fmc_panel.set_presentation(None)
+            self.project_summary.update_project(self.project, None, None, None)
         self._update_export_actions(False)
 
     def _is_current_solution(self, require_adcs: bool = False) -> bool:
@@ -855,6 +996,7 @@ class MainWindow(QMainWindow):
             or self.solution is None
             or self._solution_revision != self._project_revision
             or self.solution.has_errors
+            or (self.mission_solution is not None and bool(self.mission_solution.errors))
         ):
             return False
         try:
@@ -903,7 +1045,18 @@ class MainWindow(QMainWindow):
             self.slider.setValue(round(10000 * value / max(self.playback.duration_s, 1e-12)))
             self.slider.blockSignals(False)
         self.time_label.setText(f"t = {value:.2f} s / {self.playback.duration_s:.2f} s")
+        if self.mission_solution is not None and self.mission_solution.orbit is not None:
+            orbit = self.mission_solution.orbit
+            index = int(np.clip(np.searchsorted(orbit.time_s, value), 0, len(orbit.time_s) - 1))
+            stamp = orbit.datetime_utc[index].strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+            self.mission_telemetry.setText(
+                f"UTC: {stamp} | Lat: {orbit.lat_deg[index]:+.2f}° | "
+                f"Lon: {orbit.lon_deg[index]:+.2f}° | Alt: {orbit.alt_m[index] / 1000.0:.1f} km"
+            )
+        else:
+            self.mission_telemetry.setText("UTC: — | Lat: — | Lon: — | Alt: —")
         self.viewer.set_time(value)
+        self.map_view.set_time(value)
         self.plots.set_time(value)
         self.timeline_widget.set_time(value)
 
@@ -1000,15 +1153,20 @@ class MainWindow(QMainWindow):
         self._inputs_valid = True
         self._project_revision += 1
         self._request_id += 1
+        self._smax_request_id += 1
         for kind in self._study_ids:
             self._study_ids[kind] += 1
         self._study_revisions = {"monte_carlo": None, "optimization": None}
         self.monte_carlo_result = None
         self.optimization_result = None
+        self.mission_solution = None
         self.solution = None
         self.adcs_solution = None
         self._solution_revision = None
         self.plots.clear_solution()
+        self.map_view.set_solution(None)
+        self.sensor_panel.set_presentation(None)
+        self.fmc_panel.set_presentation(None)
         self.adcs_panel.set_solution(None)
         for kind in self._study_ids:
             getattr(self.adcs_panel, kind).set_error("No study for the current project.")
@@ -1101,7 +1259,9 @@ class MainWindow(QMainWindow):
             return
         try:
             report = write_attitude_file(path, self.project.config, self.solution)
-            logger.info("Exported STK attitude file to %s (%d samples)", report.path, report.sample_count)
+            logger.info(
+                "Exported STK attitude file to %s (%d samples)", report.path, report.sample_count
+            )
             QMessageBox.information(
                 self,
                 "STK attitude successfully exported",
@@ -1177,6 +1337,51 @@ class MainWindow(QMainWindow):
                 )
             except Exception as exc:  # noqa: BLE001 - GUI file operation boundary
                 QMessageBox.critical(self, "Export failed", str(exc))
+
+    def run_s_max(self) -> None:
+        mission = self.mission_solution
+        if (
+            self.solution_state != SolutionState.CURRENT
+            or mission is None
+            or mission.orbit is None
+            or mission.fmc is None
+            or self.project.sensor is None
+            or self.project.fmc is None
+        ):
+            self.fmc_panel.set_s_max(None, "calculate a current mission first")
+            return
+        self._smax_request_id += 1
+        request_id = self._smax_request_id
+        self.fmc_panel.calculate_s_max.setEnabled(False)
+        self.fmc_panel.set_s_max(None, "calculating…")
+        task = StudyTask(
+            "s_max",
+            request_id,
+            maximum_feasible_slowdown,
+            mission.orbit,
+            mission.fmc.nominal_geometry.body_to_vvlh,
+            self.project.sensor,
+            self.project.fmc,
+            deepcopy(self.project.adcs),
+            deepcopy(self.project.limits),
+        )
+        task.signals.complete.connect(self._smax_complete)
+        self._tasks.append(task)
+        self.pool.start(task)
+
+    def _smax_complete(self, _kind: str, request_id: int, result, error: str) -> None:
+        self._tasks = [
+            task
+            for task in self._tasks
+            if not (getattr(task, "kind", "") == "s_max" and task.request_id == request_id)
+        ]
+        if request_id != self._smax_request_id:
+            return
+        self.fmc_panel.calculate_s_max.setEnabled(True)
+        if error:
+            self.fmc_panel.set_s_max(None, error.splitlines()[-1])
+            return
+        self.fmc_panel.set_s_max(result.max_feasible_s, result.message)
 
     def run_monte_carlo(self, config):
         if not self._is_current_solution():

@@ -1,4 +1,4 @@
 from .playback import PlaybackController
-from .viewer3d import AttitudeViewer
+from .viewer3d import AttitudeViewer, MissionViewer3D
 
-__all__ = ["AttitudeViewer", "PlaybackController"]
+__all__ = ["AttitudeViewer", "MissionViewer3D", "PlaybackController"]

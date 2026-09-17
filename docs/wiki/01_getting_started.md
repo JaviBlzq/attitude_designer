@@ -51,7 +51,7 @@ To verify that the installation succeeded and all core dependencies are satisfie
 ```powershell
 pytest -q
 ```
-Expected result: `184 passed, 1 skipped` (the single skipped test is the optional live STK COM API connector).
+Expected result: `408 passed, 2 skipped` (the skipped tests cover the optional live STK COM API connector and headless PyVista fallback when VTK offscreen is active).
 
 ---
 
@@ -117,4 +117,3 @@ sequenceDiagram
 2. A pre-export verification dialog displays the sample count, time step, quaternion norm accuracy, and duration.
 3. Click **Proceed to Save** and choose a target file name (e.g., `realistic_pendulum.a`).
 4. The generated file is ready for direct loading into any Ansys STK Satellite attitude tool.
-

@@ -111,8 +111,10 @@ sequenceDiagram
 
 ## 3. Schema Evolution & Versioning
 
-* Project files carry a `"version": "3.0"` header.
-* When loading older v1.0 or v2.0 files, the deserializer performs automatic migration:
+* Project files carry an integer envelope `"version": 4` and semantic `"schema_version": "4.0.0"` header (`domain/project_migration.py`).
+* When loading older v1.0, v2.0, or v3.0 files, the migration engine (`migrate_project_dict`) performs automatic deterministic migration:
   * Missing fields (such as `fidelity`, `geometry`, or `wheels`) are populated with validated defaults.
+  * For v4, `mission_geometry = {"enabled": False}` is explicitly set on legacy projects so they never execute unrequested orbit/FMC propagation or acquire synthetic geometry (Decision P6-02).
   * Legacy absolute maneuvers are preserved under `ProgramMode.ABSOLUTE`.
+  * New v4 blocks include `orbit` (TLE or Keplerian elements), `sensor` (rectangular or conical FOV and mounting offsets), `fmc` (mode, slowdown, dwell window, quintic ramp), and reaction wheel pyramid cant angles.
 
