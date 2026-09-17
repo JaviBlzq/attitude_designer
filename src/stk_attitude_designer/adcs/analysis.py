@@ -10,6 +10,7 @@ import numpy as np
 from ..domain.solution import AttitudeSolution, Severity
 from .allocation import PreparedWheelAllocation, allocate_wheel_torque
 from .config import AdcsConfig
+from .kinematics_input import AdcsKinematics
 from .disturbance import disturbance_torque
 from .payload import analyze_payload
 from .pointing import jitter_proxy, pointing_budget
@@ -49,7 +50,7 @@ def _estimated_saturation_time(
 
 
 def analyze_adcs(
-    attitude: AttitudeSolution,
+    attitude: typing.Union[AttitudeSolution, AdcsKinematics],
     config: AdcsConfig,
     boresight_axis: str = "+Z",
     *,
@@ -57,6 +58,8 @@ def analyze_adcs(
     prepared_off_nadir_deg: typing.Optional[np.ndarray] = None,
 ) -> AdcsSolution:
     """Consume an existing attitude result and add preliminary dynamics."""
+    if isinstance(attitude, AdcsKinematics):
+        prepared_off_nadir_deg = attitude.off_nadir_deg
     inertia = config.effective_inertia().matrix()
     if not config.wheels:
         raise ValueError("At least three reaction wheels must be configured")
@@ -171,12 +174,20 @@ def analyze_adcs(
     usable_duration = _interval_duration(payload.usable_intervals)
     exposure_duration = _interval_duration(payload.exposure_intervals)
     enabled_indices = [i for i, wheel in enumerate(config.wheels) if wheel.enabled]
-    enabled_margin = np.ix_(np.arange(len(attitude.time_s)), enabled_indices) if enabled_indices else None
-    limit = limiting_constraint(torque_margin, speed_margin, momentum_margin, config.wheels)
+    enabled_margin = (
+        np.ix_(np.arange(len(attitude.time_s)), enabled_indices) if enabled_indices else None
+    )
+    limit = limiting_constraint(
+        torque_margin, speed_margin, momentum_margin, config.wheels, attitude.time_s
+    )
 
-    peak_wheel_torque = float(np.max(np.abs(wheel_torque[:, enabled_indices]))) if enabled_indices else 0.0
+    peak_wheel_torque = (
+        float(np.max(np.abs(wheel_torque[:, enabled_indices]))) if enabled_indices else 0.0
+    )
     peak_wheel_speed = float(np.max(np.abs(speed[:, enabled_indices]))) if enabled_indices else 0.0
-    peak_wheel_momentum = float(np.max(np.abs(momentum[:, enabled_indices]))) if enabled_indices else 0.0
+    peak_wheel_momentum = (
+        float(np.max(np.abs(momentum[:, enabled_indices]))) if enabled_indices else 0.0
+    )
 
     if not diagnostics.controllable:
         min_torque_margin = -1.0
@@ -229,7 +240,8 @@ def analyze_adcs(
                 "speed_rpm": peak_wheel_speed * 1.30,
             },
             "recommended_torque_Nm": peak_wheel_torque * (1.0 + config.warning_margin_fraction),
-            "recommended_momentum_Nms": peak_wheel_momentum * (1.0 + config.warning_margin_fraction),
+            "recommended_momentum_Nms": peak_wheel_momentum
+            * (1.0 + config.warning_margin_fraction),
             "recommended_speed_rpm": peak_wheel_speed * (1.0 + config.warning_margin_fraction),
         },
         "payload_usable_fraction": _duty(attitude.time_s, payload.usable),
@@ -260,6 +272,24 @@ def analyze_adcs(
             attitude.time_s, momentum, wheel_torque, momentum_limits
         ),
         "limiting_constraint": limit,
+        "per_wheel": tuple(
+            {
+                "name": wheel.name,
+                "enabled": wheel.enabled,
+                "peak_torque_Nm": float(np.max(np.abs(wheel_torque[:, j]))),
+                "peak_momentum_Nms": float(np.max(np.abs(momentum[:, j]))),
+                "peak_abs_rpm": float(np.max(np.abs(speed[:, j]))),
+                "min_signed_rpm": float(np.min(speed[:, j])),
+                "max_signed_rpm": float(np.max(speed[:, j])),
+                "torque_usage": float(np.max(np.abs(wheel_torque[:, j])) / torque_limits[j]),
+                "momentum_usage": float(np.max(np.abs(momentum[:, j])) / momentum_limits[j]),
+                "rpm_usage": float(np.max(np.abs(speed[:, j])) / speed_limits[j]),
+                "minimum_torque_margin_fraction": float(np.min(torque_margin[:, j])),
+                "minimum_momentum_margin_fraction": float(np.min(momentum_margin[:, j])),
+                "minimum_rpm_margin_fraction": float(np.min(speed_margin[:, j])),
+            }
+            for j, wheel in enumerate(config.wheels)
+        ),
         **pointing_budget(config.pointing),
     }
     result = AdcsSolution(

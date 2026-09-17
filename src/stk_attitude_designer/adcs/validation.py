@@ -91,6 +91,7 @@ def limiting_constraint(
     speed_margin: NDArray[np.float64],
     momentum_margin: NDArray[np.float64],
     wheels: list[ReactionWheel],
+    time_s=None,
 ) -> dict[str, object]:
     candidates = (
         ("Torque", torque_margin),
@@ -100,6 +101,7 @@ def limiting_constraint(
     best_label = "None"
     best_margin = float("inf")
     best_wheel = ""
+    detail = {}
     for label, margins in candidates:
         for j, wheel in enumerate(wheels):
             if not wheel.enabled:
@@ -107,4 +109,19 @@ def limiting_constraint(
             value = float(np.min(margins[:, j]))
             if value < best_margin:
                 best_label, best_margin, best_wheel = label, value, wheel.name
-    return {"name": f"{best_wheel} {best_label}".strip(), "margin_fraction": best_margin}
+                index = int(np.argmin(margins[:, j]))
+                limit = {
+                    "Torque": wheel.effective_max_torque_Nm,
+                    "Speed": wheel.max_speed_rpm,
+                    "Momentum": wheel.max_momentum_Nms,
+                }[label]
+                detail = {
+                    "category": "RW " + label,
+                    "wheel": wheel.name,
+                    "limit": limit,
+                    "peak_value": (1.0 - value) * limit,
+                    "usage": 1.0 - value,
+                    "time_s": float(time_s[index]) if time_s is not None else None,
+                    "unit": {"Torque": "N m", "Speed": "rpm", "Momentum": "N m s"}[label],
+                }
+    return {"name": f"{best_wheel} {best_label}".strip(), "margin_fraction": best_margin, **detail}

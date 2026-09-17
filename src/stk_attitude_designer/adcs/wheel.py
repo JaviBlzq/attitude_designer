@@ -55,7 +55,15 @@ class ReactionWheel:
 
     @property
     def unit_axis(self) -> NDArray[np.float64]:
-        return self._unit_axis.copy()
+        # Wheels are mutable project inputs. Never reuse an axis cached before an
+        # editor/custom-geometry change (including in-place list edits).
+        vector = np.asarray(self.axis, dtype=float)
+        if vector.shape != (3,) or not np.all(np.isfinite(vector)):
+            raise ValueError(f"{self.name}: wheel axis must contain three finite values")
+        norm = np.linalg.norm(vector)
+        if norm < 1e-12:
+            raise ValueError(f"{self.name}: wheel axis cannot be zero")
+        return vector / norm
 
     @property
     def effective_max_torque_Nm(self) -> float:

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import typing
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.optimize import linprog
 
 from .wheel import ReactionWheel
 
@@ -54,10 +56,7 @@ def _axis_envelope(matrix: NDArray[np.float64], limits: NDArray[np.float64]) -> 
 
 
 def _wheel_geometry_signature(wheels: list[ReactionWheel]) -> tuple[tuple[object, ...], ...]:
-    return tuple(
-        (wheel.enabled, *wheel.axis, wheel.allocation_weight)
-        for wheel in wheels
-    )
+    return tuple((wheel.enabled, *wheel.axis, wheel.allocation_weight) for wheel in wheels)
 
 
 def prepare_wheel_allocation(
@@ -67,9 +66,7 @@ def prepare_wheel_allocation(
     matrix, enabled = allocation_matrix(wheels, strict=strict)
     indices = tuple(enabled)
     rank = int(np.linalg.matrix_rank(matrix, tol=1e-10)) if matrix.shape[1] > 0 else 0
-    condition = (
-        float(np.linalg.cond(matrix)) if matrix.shape[1] > 0 and rank > 0 else float("inf")
-    )
+    condition = float(np.linalg.cond(matrix)) if rank == 3 else float("inf")
     if rank < 3:
         if strict:
             raise ValueError(f"Reaction-wheel allocation matrix is rank deficient (rank {rank}/3)")
@@ -148,3 +145,63 @@ def allocate_wheel_torque(
         controllable=True,
     )
     return result, diagnostics
+
+
+@lru_cache(maxsize=128)
+def _pure_axis_authority(axes, limits):
+    """Maximize lambda with -A*tau=lambda*e_j and independent rotor bounds.
+
+    Three LPs suffice because bipolar wheel torque bounds are symmetric. Units
+    are scaled by the largest wheel capability for stable small-torque solves.
+    """
+    matrix = np.asarray(axes, dtype=float).T
+    if not limits:
+        return ((0.0, 0.0),) * 3
+    scale = max(limits)
+    bounds = [(-limit / scale, limit / scale) for limit in limits] + [(0, None)]
+    objective = np.r_[np.zeros(len(limits)), -1.0]
+    authority = []
+    for direction in np.eye(3):
+        result = linprog(
+            objective,
+            A_eq=np.column_stack((-matrix, -direction)),
+            b_eq=np.zeros(3),
+            bounds=bounds,
+            method="highs",
+        )
+        if not result.success:
+            raise ValueError(f"Body torque authority solve failed: {result.message}")
+        value = max(0.0, float(result.x[-1]) * scale)
+        authority.append((value, value))
+    return tuple(authority)
+
+
+def wheel_configuration_metrics(wheels: list[ReactionWheel]) -> dict[str, object]:
+    """Expose active A, controllability, physical and allocator pure-axis authority.
+
+    Authority rows are X/Y/Z; columns are positive/negative magnitudes. Physical
+    authority permits any bounded distribution. Allocator authority is the more
+    conservative value delivered by the configured weighted minimum-norm policy.
+    The legacy support envelope can contain transverse torque and is kept separate.
+    """
+    terms = prepare_wheel_allocation(wheels)
+    limits = tuple(wheels[i].effective_max_torque_Nm for i in terms.indices)
+    axes = tuple(tuple(terms.matrix[:, j]) for j in range(len(terms.indices)))
+    authority = np.asarray(_pure_axis_authority(axes, limits))
+    allocated = np.zeros((3, 2))
+    if terms.allocator is not None:
+        for axis in range(3):
+            column = np.abs(terms.allocator[:, axis])
+            nonzero = column > 1e-14
+            value = np.min(np.asarray(limits)[nonzero] / column[nonzero])
+            allocated[axis] = value
+    return {
+        "wheel_axis_matrix": terms.matrix.tolist(),
+        "active_wheel_indices": terms.indices,
+        "active_wheel_count": len(terms.indices),
+        "rank": terms.rank,
+        "condition_number": terms.condition_number,
+        "controllable": terms.rank == 3,
+        "body_torque_authority_Nm": authority.tolist(),
+        "allocator_body_torque_authority_Nm": allocated.tolist(),
+    }

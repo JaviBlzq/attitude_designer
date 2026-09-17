@@ -320,7 +320,7 @@ class AdcsPanel(QWidget):
             config.inertia_mode,
             config.geometry,
         )
-        self.wheels.load(config.wheels)
+        self.wheels.load(config.wheels, config.wheel_geometry, config.pyramid_cant_angle_deg)
         self.disturbance_enabled.setChecked(config.disturbance.enabled)
         for field, value in zip(
             self.disturbance_fields["constant"], config.disturbance.constant_Nm, strict=True
@@ -353,6 +353,8 @@ class AdcsPanel(QWidget):
         config.spacecraft_mass_kg = config.geometry.mass_kg
         config.inertia = self.inertia.manual_inertia()
         config.wheels = self.wheels.value(config.wheels)
+        config.wheel_geometry = self.wheels.geometry
+        config.pyramid_cant_angle_deg = self.wheels.cant_angle.value()
         config.disturbance.enabled = self.disturbance_enabled.isChecked()
         config.disturbance.constant_Nm = [
             field.value() for field in self.disturbance_fields["constant"]

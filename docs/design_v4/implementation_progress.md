@@ -1,5 +1,29 @@
 # v4 implementation progress
 
+## Phase 5 decisions before implementation
+
+- P5-01: reuse the existing `I alpha + omega x (I omega)` rigid-body engine and
+  its additive disturbance-load convention, as explicitly required by the Phase 5
+  request. Doc 10's wheel gyroscopic coupling is outside this selected preliminary
+  model; initial wheel bias is propagated in H/RPM, not fed back into rigid torque.
+- P5-02: wheel torque is scalar rotor-axis torque; spacecraft torque is `-A tau`.
+  Preserve the existing zonotope support diagnostic for compatibility, but expose
+  pure-axis authority separately by bounded linear programming with zero transverse
+  torque. Weighted minimum-norm allocation remains the production allocator.
+- P5-03: preserve the existing pyramid cant measured FROM +Z, default
+  arccos(1/sqrt(3)) = 54.735610317 degrees, azimuths 45/135/225/315 degrees.
+  Doc 10's elevation convention is complementary and must not silently replace it.
+- P5-04: Doc 18's forced PASS and 29.5 mNm peak omit the Roll demand. The specified
+  6-degree, 0.1 Hz scan alone requires approximately 0.165 Nm around X for Ixx=4.
+  Four isotropic 50 mNm wheels provide only 4*0.05/sqrt(3)=0.11547 Nm pure X
+  authority. The small-wheel acceptance must FAIL; larger wheels must PASS.
+- P5-05: arbitrary coupled-wheel feasibility need not be monotone in slowdown.
+  Search evaluates the real pipeline on a bounded grid at the requested resolution;
+  optional bisection requires an explicit monotonic assumption and sampled bracket
+  checks. Ground Lock is evaluated separately because Phase 4 deliberately gives it
+  different acquisition/cross-track semantics from Slowdown(s=1). No law is weakened.
+  Numerical search results are sampled bounds, not a proof excluding narrow islands.
+
 ## Scope and baseline
 
 The complete v4 design (01–20 and design_report) has been read. The current
@@ -328,9 +352,7 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 
 ## Phase 4 — COMPLETE: FMC pointing law and ground-motion control
 
-- Commit: `feat(v4): add FMC pointing law and ground-motion control` (the exact
-  content-derived hash is reported in the final handoff because a commit cannot
-  contain its own hash).
+- Commit: `35144ad` — `feat(v4): add FMC pointing law and ground-motion control`.
 - Architecture: UI-independent `PointingLaw`, `ProgrammedAttitudeLaw` and `FMCLaw`;
   immutable `FMCConfig`/`FMCResult`; optional project persistence; explicit nominal,
   desired and achieved geometry and kinematic diagnostics on the mission timebase.
@@ -382,8 +404,7 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 
 - Phase 2: `9fdc181` — orbit propagation with SGP4 and Keplerian fallback.
 - Phase 3: `6a093b9` — sensor geometry and WGS84 footprint projection.
-- Phase 4: `feat(v4): add FMC pointing law and ground-motion control`; exact hash
-  in the final handoff for the self-reference reason above.
+- Phase 4: `35144ad` — `feat(v4): add FMC pointing law and ground-motion control`.
 - Regression state: **334 passed, 2 skipped** under both Python 3.9.4 and 3.12.10;
   **148** Phase 1–4 targeted tests pass under both; Ruff is clean.
 - New dependencies across these phases: only `sgp4>=2.20,<3` (Python 3.9 lock:
@@ -395,3 +416,81 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 - Remaining scope: the exact fidelity limitations listed per phase remain. Phase 5
   is ADCS feasibility; target tracking remains explicitly future work. No merge or
   release has been performed.
+
+## PHASE 5 COMPLETE — FMC / mission reaction-wheel feasibility
+
+- Commit: `feat(v4): add FMC reaction-wheel feasibility analysis` (this enclosing
+  commit's exact content-derived hash is supplied in the final handoff).
+- Architecture: `AdcsKinematics` accepts Phase 4 SI body rates/accelerations and
+  actual sensor off-nadir angles on the orbit timebase. `analyze_fmc_feasibility`
+  calls the canonical `analyze_adcs`; `analyze_project_fmc` reads current project
+  inertia, wheels and body limits. No second torque, allocation, H or RPM engine.
+- Dynamics: `I alpha + omega cross (I omega)` and the existing additive disturbance
+  load; conversions at the v3 degrees/SI boundary are explicit. Phase 4 SO(3)
+  kinematics already include orbital transport. No Euler-rate differentiation.
+- Wheels: four selectable presets (orthogonal, adjustable pyramid, tetrahedral,
+  Custom N>=3), normalized live body axes, active column removal on failure,
+  weighted minimum-norm `tau_body = -A tau_wheel`, rank/condition diagnostics.
+  Pyramid default cant is 54.735610317 degrees FROM +Z. Cant edits preserve rotor
+  capacities, allocation weights, initial RPM and disabled states. Legacy stored
+  vectors remain authoritative Custom geometry.
+- Authority: independent scalar rotor bounds are enforced through A. Bounded LP
+  gives pure +X/-X/+Y/-Y/+Z/-Z authority with zero transverse torque; the existing
+  zonotope support envelope remains distinctly labelled. Expose the conservative
+  pure-axis authority of the actual weighted allocator too. Analytical equal-wheel
+  orthogonal and both isotropic four-wheel presets match T and 4T/sqrt(3).
+- Wheel states: reuse trapezoidal integration on actual nonuniform times, signed
+  initial RPM-derived H, signed output RPM and configured desaturation. Per-wheel
+  peaks, usages, minimum margins and signed RPM extrema are available in the
+  canonical AdcsSolution summary. Momentum never resets at FMC activation.
+- Feasibility: separate Geometry, ADCS and combined FMC PASS/WARNING/FAIL. Mission
+  saturation is always FAIL even when the legacy display policy is non-strict;
+  the project is not mutated. Configured body rate/acceleration/jerk limits also
+  apply. Rank<3 produces CONTROLLABILITY_LOSS. Limiting constraints include wheel,
+  quantity, units, peak, limit, usage, margin and occurrence time.
+- s_max: bounded real-pipeline search, default margin 15%, resolution 0.01, at most
+  128 full evaluations. A descending grid avoids assuming global monotonicity.
+  Optional bisection checks five probes and subsequent brackets under an explicit
+  caller monotonicity assumption (24 iterations maximum); any detected reversal
+  or LOS discontinuity switches to grid. Nominal infeasibility, geometry failure,
+  loss of control, full-slowdown success and budget exhaustion are structured.
+  Requested FMC remains unchanged; exact Ground Lock is evaluated independently
+  of Slowdown(s=1), following the Phase 4 acquisition contract.
+- Acceptance (561 km SSO, ±6 degree Roll at 0.1 Hz, 70% slowdown, I=diag(4,5,3)):
+  achieved along speed **2112.695 m/s**, peak body torque **0.165149 Nm**, peak wheel
+  torque **0.0839013 Nm**. The same geometry is PASS with either wheel sizing.
+  Four 0.05 Nm wheels give **167.803% usage / ADCS FAIL / FMC FAIL**; four 0.3 Nm
+  wheels give **27.967% usage / ADCS PASS / FMC PASS**, with 72.033% torque margin.
+  The limiting result is RW-2 torque at t=50 s; the full mission, including retained
+  post-window motion, is analyzed. The Doc 18 forced small-wheel PASS is explicitly
+  rejected for the physical reason recorded in P5-04.
+- Ground Lock: exact Phase 4 geometry, residual below **4.2e-9 m/s**, peak wheel
+  torque **0.0412968 Nm**. The 0.001 Nm/1 Nm wheel pair correctly fails/passes
+  actuator feasibility without altering the requested pointing law.
+- Search acceptance: a real-pipeline torque boundary calibrated at s=0.55 gives
+  **s_max=0.546875**, bracket **[0.546875, 0.5546875]**, **12 evaluations** and
+  **84.517% usage**, meeting the 15% target margin. Additional tests cover biased
+  initial RPM causing nonmonotonic usage, geometry-limited grid fallback, full
+  s=1 success, nominal infeasibility and hard iteration/evaluation budgets.
+- Validation: **34 new tests** (including 2 GUI tests); **58 targeted Phase 5 plus
+  existing ADCS tests pass** in each environment. Full suite: **368 passed,
+  2 skipped** under **Python 3.9.4** and **Python 3.12.10**. Skips remain optional
+  PyVista-backend and STK-API checks; existing third-party warnings remain.
+  `ruff check src tests` (pinned Ruff 0.12.12) and `compileall -q src` pass.
+  The existing v3 suite and an explicit nonzero-motion adapter equivalence test pass.
+- UI: wheel presets, cant editor, live rank/condition/authority and failure editing
+  use the existing invalidation and recalculation signals. Main-window tests verify
+  recomputation after cant and failure changes. FMC result/search models are ready
+  for UI consumption; no existing FMC placeholder panel was present to wire.
+- Limitations: selected preliminary rigid torque omits wheel-momentum gyroscopic
+  feedback (P5-01); weighted minimum-norm allocation does not optimize a bounded
+  nullspace distribution. Grid search can miss feasible islands narrower than its
+  resolution; sampled monotonic checks do not prove global monotonicity. The full
+  v4 mission orchestration and presentation remain future phases. No new dependency.
+- Files: `adcs/{allocation,analysis,config,validation,wheel,wheel_config}.py`, new
+  `adcs/{kinematics_input,feasibility,optimizer}.py`, `ui/{wheel_panel,adcs_panel}.py`,
+  `tests/unit/{test_wheel_presets,test_adcs_feasibility}.py`,
+  `tests/test_wheel_presets_gui.py`, this progress log and `wiki/09_reaction_wheels.md`.
+- Next phase: **Phase 6 — Data Models & Unified Mission Pipeline**, including the
+  mission orchestrator and project migration. Stopped after Phase 5 for review;
+  no merge, release or Phase 6 implementation.
