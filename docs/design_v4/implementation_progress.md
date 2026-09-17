@@ -1,5 +1,32 @@
 # v4 implementation progress
 
+## Phase 6 decisions before implementation
+
+- P6-01: the existing timeline engine remains the source of the programmed
+  attitude and its exact event boundaries. The unified solver injects FMC
+  start/ramp/end boundaries into that same build, then propagates orbit on the
+  returned array. This is the one canonical mission timebase; the apparent
+  ordering difference from the conceptual Orbit-first diagram is limited to
+  building time/program commands and does not introduce an orbit dependency.
+- P6-02: `mission_geometry.enabled` is an explicit opt-in and defaults to false.
+  Migration from every v1/v2/v3 project adds no synthetic orbit, sensor or FMC.
+  When disabled, the unified entry point returns the bitwise legacy programmed
+  attitude and does not inject FMC timestamps or run mission/ADCS stages.
+- P6-03: each request solves an in-memory project snapshot. A canonical SHA-256
+  configuration digest supplies the deterministic revision ID unless the caller
+  provides its own plain revision/request identifiers. Core code has no Qt state;
+  `MissionSolution.belongs_to(...)` supports stale-worker rejection later.
+- P6-04: expected input/configuration failures return a partial structured result;
+  geometry and actuator infeasibility remain completed scientific results with
+  separate Geometry/ADCS/FMC statuses. Shape/time/ownership violations raise
+  `MissionInvariantError` because they indicate a programming defect.
+- P6-05: retain the repository-native integer `version: 4` envelope and add the
+  explicit semantic `schema_version: 4.0.0`. Migration is copy-based and
+  deterministic. The pyramid cant field is always degrees from body +Z.
+- P6-06: an ordinary solve evaluates the requested FMC and ADCS once. `s_max`
+  remains a separate Phase 5 trade-study API that can consume the orbit and
+  programmed geometry from `MissionSolution`; it is never run on every edit.
+
 ## Phase 5 decisions before implementation
 
 - P5-01: reuse the existing `I alpha + omega x (I omega)` rigid-body engine and
@@ -494,3 +521,89 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
 - Next phase: **Phase 6 — Data Models & Unified Mission Pipeline**, including the
   mission orchestrator and project migration. Stopped after Phase 5 for review;
   no merge, release or Phase 6 implementation.
+
+## PHASE 6 COMPLETE — data models and unified mission pipeline
+
+- Commit: `feat(v4): add unified mission analysis pipeline` (this enclosing
+  commit's content-derived hash is supplied in the final handoff).
+- Entry point: `solve_mission(project, request_context=None) -> MissionSolution`
+  is pure core computation with no QWidget, plotting, PyVista, STK or network
+  dependency. `MissionPipeline` snapshots the project and executes each domain
+  once; normal solves never invoke the iterative `s_max` trade study.
+- Data model: `MissionSolution` owns the canonical time, programmed attitude,
+  orbit, final physical attitude/kinematics, final mission geometry, the original
+  `FMCResult`, canonical `AdcsSolution`, `FMCFeasibilityResult`, three independent
+  feasibility statuses, events, warnings/errors, invariant checks and derived
+  summary metrics. Domain objects and large arrays are referenced rather than
+  duplicated; published programmed/final arrays are read-only.
+- Canonical timebase: the existing timeline engine builds one inclusive array and
+  now correctly accumulates internally discovered maneuver boundaries even when
+  FMC boundaries were supplied. Orbit, frames, nominal/final geometry, final SO(3)
+  kinematics, ADCS and every wheel history are required to match it exactly.
+  Non-grid FMC start, ramp and end instants are test-covered sample-for-sample.
+- Feed-forward stages: project snapshot -> time/programmed attitude -> one orbit
+  propagation -> Programmed Body-to-VVLH -> nominal sensor geometry -> existing
+  `FMCLaw` correction/final attitude/final geometry -> existing ADCS adapter ->
+  mission summary. `FMCLaw` continues to own the explicit nominal/final two-stage
+  sensor solve, so no circular dependency or duplicated WGS84/FMC implementation.
+- Final-attitude contract: all downstream mission products use FMC's final
+  Body-to-VVLH matrices and physical Body-to-TEME SO(3) rate/acceleration. The
+  solution also exposes scalar-last XYZW final quaternions. Programmed attitude
+  and nominal geometry remain separately accessible and are never overwritten.
+- Validity policy: invalid footprint centers are NaN behind `valid_center`; valid
+  centers must be finite. `MissionSolution` checks N, all declared shapes, exact
+  time equality, geometry/orbit and feasibility/ADCS object ownership, rotations,
+  quaternion norms and wheel dimensions. NaN geometry never enters ADCS body
+  kinematics. Internal invariant violations raise `MissionInvariantError`.
+- Status/events: expected malformed input or propagation/configuration failure
+  returns `PARTIAL_ERROR` with typed domain/severity/code/message/time/index events.
+  Successful computation remains `COMPLETE` even when physical Geometry, ADCS or
+  combined FMC status is FAIL. Disabled legacy work returns `DISABLED`. Existing
+  attitude, geometry and actuator events are normalized into ATTITUDE, FMC,
+  ADCS/ACTUATOR categories without discarding original codes.
+- Revision safety: absent a caller revision, the canonical serialized project
+  produces a deterministic SHA-256 revision/configuration digest. Optional plain
+  revision and solve-request IDs pass through the result, and `belongs_to()` lets
+  a future GUI worker reject stale output without any Qt dependency.
+- Schema/migration: native project files now carry integer `version: 4` plus
+  `schema_version: 4.0.0` and explicit `mission_geometry.enabled`. Migration copies
+  rather than mutates input, accepts native v1/v2/v3/v4, and never injects orbit,
+  sensor or FMC into legacy files. Disabled projects reproduce legacy attitude
+  arrays bit-for-bit and do not acquire FMC boundary samples.
+- Persistence: both orbit types, rectangular/conical sensor and mounting offsets,
+  FMC OFF/Slowdown/Ground Lock, mission enable state and all four RW geometries
+  round-trip. Preset type, normalized axes, per-wheel limits/weight, failure state,
+  signed initial RPM and pyramid cant are retained. The cant remains exactly
+  **54.735610317 degrees from body +Z** by default; a tested custom 61.25 degree
+  value reloads with the same convention and capabilities.
+- Acceptance: one call for 561 km Kepler, rectangular sensor, Roll +/-6 degrees,
+  70% FMC and four-wheel 54.7356-degree pyramid produces all requested products.
+  Achieved along speed is **2112.694766 m/s**, achieved slowdown **0.700017851**,
+  peak body torque **0.165149063 Nm**, final Roll peak **6.000 degrees** and the
+  limiting constraint is RW-2 Torque at 50 s. Four 0.05 Nm wheels give Geometry
+  PASS / ADCS FAIL / FMC FAIL at **167.803%**; 0.3 Nm wheels give all PASS at
+  **27.967%**. Ground Lock achieved speed is **8.15e-10 m/s** with residual
+  **2.96e-9 m/s**. Rank loss and no-footprint paths are structured failures.
+- Numerical regressions: pipeline tests exercise Kepler and SGP4, WGS84 footprint
+  masks, Roll/FMC composition, Ground Lock, rigid torque/allocation and wheel
+  histories through the unchanged Phase 1-5 engines. The separate trade study,
+  fed by unified solution components, retains **s_max=0.546875**, **12 evaluations**
+  and **84.517%** boundary torque usage for the calibrated 15% margin case.
+- Tests: **22 new Phase 6 tests**. The integration/schema files plus directly
+  affected FMC, ADCS, serializer and timeline suites give **94 passed**. Full suite:
+  **390 passed, 2 skipped** under Python **3.9.4** and **3.12.10**. The skips remain
+  optional PyVista-backend and STK-API checks; only the existing third-party
+  warnings remain. `ruff check src tests` and `compileall -q src` pass on both.
+- Files: new `domain/{mission,project_migration}.py`, new
+  `pipeline/{__init__,mission_pipeline}.py`, updated
+  `domain/{project,__init__}.py` and `engine/timeline.py`, new
+  `tests/integration/test_mission_pipeline.py`, new
+  `tests/unit/test_project_migration_v4.py`, this progress log and
+  `wiki/09_reaction_wheels.md`.
+- Limitations: Phase 7 must connect GUI workers/state to `MissionSolution`, add the
+  mission panels and 2D/3D presentation, and decide final-attitude export UX.
+  Configuration digesting does not hash the contents of an external Custom CSV
+  referenced by path. Phase 1-5 fidelity limitations remain unchanged; no target
+  tracking, optimization/Monte-Carlo rewrite, STK dependency or automatic `s_max`.
+- Next phase: **Phase 7 — GUI Panels, 2D Basemap & 3D Frustum**. Stopped after
+  Phase 6 for review; no merge, release or Phase 7 implementation.

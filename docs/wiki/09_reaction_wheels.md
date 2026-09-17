@@ -125,7 +125,13 @@ physical envelope; `allocator_body_torque_authority_Nm` makes that distinction e
 Use `AdcsConfig.set_wheel_geometry(...)` for presets and custom axes. Once Pyramid
 is selected, `set_pyramid_cant_angle(...)` or assignment to `pyramid_cant_angle_deg`
 rebuilds axes while preserving limits, weights, initial RPM and disabled states.
-Legacy files retain their stored axes as Custom. The wheel panel supplies the
+Project schema v4 persists `wheel_geometry`, every normalized body-axis vector,
+wheel limits, allocation weight, enabled state, initial RPM and
+`pyramid_cant_angle_deg`. That angle is always measured **from body +Z**; it is
+never serialized as the complementary elevation from the XY plane. Custom files
+retain their stored axes without preset regeneration, while Pyramid reloads the
+stored cant and preserves all per-wheel engineering fields. Legacy files retain
+their stored axes as Custom. The wheel panel supplies the
 same presets, cant editor, authority display, arbitrary wheel editing and failure
 checkboxes; edits invalidate results and trigger the existing ADCS calculation.
 
@@ -152,5 +158,6 @@ Ground Lock is reported independently because its acquisition differs from
 Slowdown(s=1). Requested FMC is preserved. A failed nominal baseline returns no
 recommendation; an exhausted budget is explicitly unresolved.
 
-Full mission UI orchestration remains Phase 6/7 work. These APIs expose all results
-without requiring the GUI or changing legacy attitude-only analysis.
+The Phase 6 unified mission pipeline consumes these APIs without regenerating the
+wheel configuration. Full mission UI presentation remains Phase 7 work; neither
+the feasibility API nor the pipeline requires the GUI.

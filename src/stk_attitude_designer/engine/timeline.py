@@ -803,8 +803,15 @@ def generate_solution(
         if 0 <= value <= project.config.duration_s
         and not np.any(np.isclose(time, value, atol=1e-11, rtol=0))
     ]
-    if missing and _extra_boundaries is None:
-        return generate_solution(project, missing)
+    if missing:
+        combined = list(_extra_boundaries or [])
+        new_boundaries = [
+            value
+            for value in missing
+            if not np.any(np.isclose(combined, value, atol=1e-11, rtol=0))
+        ]
+        if new_boundaries:
+            return generate_solution(project, combined + new_boundaries)
 
     for first, second in find_overlaps(intervals):
         violations.append(
