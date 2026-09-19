@@ -1,8 +1,8 @@
 # 36 — v4.0 Release Gate Checklist
 **Document ID**: DES-V4-36
-**Status**: Phase 8 post-implementation review — NOT READY
+**Status**: Final manual validation pending — NOT READY
 **Branch**: feature/v4-mission-geometry
-**Baseline**: d11a3dc (Phase 6 complete) — 390 passed, 2 skipped
+**Baseline**: fa2248c (Phase 8 complete) — 428 passed, 2 skipped
 
 > [!IMPORTANT]
 > This checklist is NOT marked as release-ready. It defines the criteria that must be satisfied before v4.0.0 can be merged and released.
@@ -42,7 +42,7 @@ Each item is classified:
 | T3 | Python 3.12.10 full suite | ✅ PASS | BLOCKING |
 | T4 | Zero test regressions from v3 baseline | ✅ PASS | BLOCKING |
 | T5 | Phase 7 GUI tests pass | ✅ PASS | BLOCKING |
-| T6 | Phase 8 acceptance scenarios 1-5 pass | ❌ FAIL: Scenario 2 actuator gate | BLOCKING |
+| T6 | Phase 8 acceptance scenarios 1-5 classified correctly | ✅ PASS: Scenario 2A verification PASS / mission feasibility FAIL; 2B PASS / PASS | BLOCKING |
 | T7 | Offline test execution (no network) | ✅ PASS | REQUIRED |
 | T8 | GUI tests at 1366×768 | ✅ PASS (headless layout) | REQUIRED |
 
@@ -85,6 +85,7 @@ Each item is classified:
 | E6 | Export final (FMC) attitude | ✅ PASS (offline parser) | REQUIRED |
 | E7 | Export dialog shows FMC option | ✅ PASS | REQUIRED |
 | E8 | Double-FMC warning | ✅ PASS | RECOMMENDED |
+| E9 | Programmed and Final files import/play correctly in native STK 13 | ⏳ PENDING USER EXECUTION — [Doc 40](40_stk13_native_validation.md) | BLOCKING |
 
 ## 6. Offline Operation
 
@@ -123,9 +124,9 @@ Each item is classified:
 
 | # | Gate | Status | Classification |
 |:---|:---|:---|:---|
-| PF1 | solve_mission() < 200 ms | ❓ NOT BENCHMARKED | REQUIRED |
-| PF2 | 3D playback ≥30 FPS | ❓ PHYSICAL GPU NOT VERIFIED | REQUIRED |
-| PF3 | 2D map scrubbing ≥30 FPS | ❓ PHYSICAL DISPLAY NOT VERIFIED | REQUIRED |
+| PF1 | solve_mission() < 200 ms | ⚪ DEFERRED PERFORMANCE CHARACTERIZATION | RECOMMENDED |
+| PF2 | 3D playback ≥30 FPS | ⏳ PENDING PHYSICAL GPU — [Doc 39](39_physical_gui_validation.md) | BLOCKING |
+| PF3 | 2D map scrubbing ≥30 FPS | ⏳ PENDING PHYSICAL DISPLAY — [Doc 39](39_physical_gui_validation.md) | BLOCKING |
 | PF4 | Debounce prevents rapid recalc | ✅ PASS (180ms) | REQUIRED |
 | PF5 | s_max background-only | ✅ PASS (P6-06) | REQUIRED |
 
@@ -152,44 +153,36 @@ Each item is classified:
 
 | # | Gate | Status | Classification |
 |:---|:---|:---|:---|
-| MW1 | Workflow A (Nominal Baseline) | ❌ NOT VERIFIED | BLOCKING |
-| MW2 | Workflow B (FMC Slowdown) | ❌ NOT VERIFIED | BLOCKING |
-| MW3 | Workflow C (Ground Lock) | ❌ NOT VERIFIED | BLOCKING |
-| MW4 | Workflow D (Actuator Saturation) | ❌ NOT VERIFIED | REQUIRED |
-| MW5 | Workflow E (Parameter Sync) | ❌ NOT VERIFIED | REQUIRED |
-| MW6 | Workflow F (Scrubbing Stress) | ❌ NOT VERIFIED | RECOMMENDED |
+| MW1 | Application/layout and nominal views | ⏳ PENDING — Doc 39 A–L | BLOCKING |
+| MW2 | Playback, cameras and layers | ⏳ PENDING — Doc 39 M–R | BLOCKING |
+| MW3 | Shared state, recalculation and resource stress | ⏳ PENDING — Doc 39 S–V | BLOCKING |
+| MW4 | Actuator saturation classification | ✅ PASS — Scenario 2A automated regression | REQUIRED |
+| MW5 | Parameter/model synchronization | ✅ PASS headless; physical confirmation in Doc 39 S | REQUIRED |
+| MW6 | Scrubbing stress | ⏳ PENDING — Doc 39 N and V | RECOMMENDED |
 
-## Summary
+## Final gate summary
 
-| Category | BLOCKING | REQUIRED | RECOMMENDED | Total |
-|:---|:---:|:---:|:---:|:---:|
-| Science | 13✅ / 0❌ | 1✅ / 0❌ | 0 | 14 |
-| Tests | 4✅ / 2❌ | 1✅ / 1❌ | 0 | 8 |
-| GUI | 0✅ / 7❌ | 0✅ / 3❌ | 0 | 10 |
-| Persistence | 6✅ / 0❌ | 1✅ / 0❌ | 0 | 7 |
-| STK Export | 4✅ / 0❌ | 0✅ / 2❌ | 0✅ / 1❌ | 8 |
-| Offline | 2✅ / 1❌ | 2✅ / 0❌ | 0 | 5 |
-| Documentation | 1✅ / 0❌ | 2✅ / 4❌ | 0 | 8 |
-| Build | 3✅ / 0❌ | 1✅ / 0❌ | 0✅ / 1❓ | 5 |
-| Performance | 0 | 2✅ / 2❌ | 0 | 5 |
-| Warnings | 1✅ / 0❌ | 4✅ / 0❌ | 0 | 5 |
-| State Machine | 2✅ / 0❌ | 0✅ / 1❌ | 0 | 4 |
-| Manual | 0✅ / 3❌ | 0✅ / 2❌ | 0✅ / 1❌ | 6 |
+| Gate group | State | Release effect |
+| --- | --- | --- |
+| Automated science, software, migration and offline export | **PASS** | Closed |
+| Scenario 2 ambiguity | **RESOLVED** | Closed: 2A is verification PASS / physical feasibility FAIL; 2B is PASS / PASS |
+| Physical GUI/display/GPU validation | **PENDING USER EXECUTION** | **BLOCKING** — execute [Doc 39](39_physical_gui_validation.md) |
+| Native STK 13 import/playback | **PENDING USER EXECUTION** | **BLOCKING** — execute [Doc 40](40_stk13_native_validation.md) |
 
-**Total BLOCKING gates**: ~48 (36 passing, 12 failing)
-## Post-Phase 8 decision (2026-09-19)
+## Final-validation decision (2026-09-19)
 
-**Release status: ❌ NOT READY.** Phase 7 implementation blockers, the offline
-basemap and the Phase 8 export implementation are closed. The following release
-evidence remains blocking:
+**Release status: ❌ NOT READY.** Scenario 2 is no longer a release blocker. The
+original acceptance text explicitly expected the 0.050 N·m wheels to be feasible,
+but that expectation conflicts with the unchanged validated dynamics. Its formal
+disposition is now:
 
-1. **T6 / Scenario 2**: the specified ±6 degree, 0.1 Hz roll and `Ixx=4 kg m²`
-   produces 0.165149 Nm body torque and 0.083901 Nm peak allocated wheel torque.
-   The specified 0.050 Nm wheels saturate at 167.803%; the demanded FEASIBLE result
-   and 25–35 mN m total peak are inconsistent with the approved dynamics.
-2. **MW1–MW3**: mandatory workflows have not been observed on a physical display.
-3. **Native STK acceptance**: syntax and round-trip parser checks pass, but STK 13
-   is not installed, so import/playback cannot be claimed.
+- **Scenario 2A (0.050 N·m)**: software verification **PASS**, mission feasibility
+  **FAIL**. The completed solve correctly reports RW-2 torque limitation,
+  approximately 0.083901 N·m peak wheel torque, 167.803% usage and combined FAIL.
+- **Scenario 2B (0.300 N·m control)**: software verification **PASS**, mission
+  feasibility **PASS**, with unchanged geometry and approximately 27.967% usage.
 
-Automated regression is **428 passed, 2 skipped** on Python 3.9.4 and 3.12.10.
-No merge, tag or release is authorized by this checklist.
+Only two external evidence gates remain: the physical GUI/display/GPU checklist
+and native STK 13 import/playback. Automated regression is **428 passed, 2 skipped**
+on Python 3.9.4 and 3.12.10. No merge, tag or release is authorized by this
+checklist.

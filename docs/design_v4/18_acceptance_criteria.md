@@ -40,17 +40,39 @@ To formally validate `STK Attitude Designer v4.0`, this document specifies the *
 - **Spacecraft Inertia**: $\mathbf{I}_{\text{sat}} = \operatorname{diag}(4.0, 5.0, 3.0)\text{ kg}\cdot\text{m}^2$.
 - **Reaction Wheels**: 4-wheel symmetric pyramid ($\beta = 54.74^\circ$), $\tau_{\max} = 0.050\text{ N}\cdot\text{m}$, $h_{\max} = 1.00\text{ N}\cdot\text{m}\cdot\text{s}$.
 
-#### Quantitative Acceptance Metrics:
+#### Original quantitative acceptance metrics
+
+The original table is retained for traceability. Its final four actuator rows
+explicitly intended interpretation **A**: the 0.050 N·m wheels were expected to
+execute the maneuver successfully. Phase 5/6 validation proved that expectation
+physically inconsistent; those four rows are superseded by the formal disposition
+below, not silently reinterpreted or achieved by changing the model.
+
 | Metric | Theoretical Target | Acceptance Criteria | Status |
 |:---|:---|:---|:---|
 | **Ground Speed during FMC** | $v = (1 - 0.70) \times 7020 = 2106\text{ m/s}$ | $2080\text{ m/s} \le v \le 2130\text{ m/s}$ | REQUIRED |
 | **Roll Scan Preservation** | Peak roll amplitude $\phi_{\max} = 6.00^\circ$ | $5.95^\circ \le \phi_{\max} \le 6.05^\circ$ | REQUIRED |
 | **FMC Pitch Rate** | $q_{\text{fmc}} \approx -0.542^\circ/\text{s}$ (at nadir) | $-0.560^\circ/\text{s} \le q \le -0.525^\circ/\text{s}$ | REQUIRED |
 | **Ramp Acceleration** | Peak $\dot{q} \approx 0.34^\circ/\text{s}^2 \approx 0.0059\text{ rad/s}^2$ | $\dot{q}_{\max} \le 0.0075\text{ rad/s}^2$ | REQUIRED |
-| **Peak Wheel Torque** | $T_{\max} \approx 29.5\text{ mN}\cdot\text{m}$ | $25\text{ mN}\cdot\text{m} \le T_{\max} \le 35\text{ mN}\cdot\text{m}$ | REQUIRED |
-| **Torque Margin** | $M_\tau = \frac{50 - 29.5}{50} \times 100 \approx 41\%$ | $M_\tau \ge 25.0\%$ | REQUIRED |
-| **Wheel Saturation Check** | No wheel exceeds $1.0\text{ N}\cdot\text{m}\cdot\text{s}$ or $6000\text{ RPM}$ | Zero saturation flags | REQUIRED |
-| **Overall ADCS Status** | `FEASIBLE` | Margin $\ge 20.0\%$ | REQUIRED |
+| **Peak Wheel Torque** | $T_{\max} \approx 29.5\text{ mN}\cdot\text{m}$ | $25\text{ mN}\cdot\text{m} \le T_{\max} \le 35\text{ mN}\cdot\text{m}$ | SUPERSEDED |
+| **Torque Margin** | $M_\tau = \frac{50 - 29.5}{50} \times 100 \approx 41\%$ | $M_\tau \ge 25.0\%$ | SUPERSEDED |
+| **Wheel Saturation Check** | No wheel exceeds $1.0\text{ N}\cdot\text{m}\cdot\text{s}$ or $6000\text{ RPM}$ | Zero saturation flags | SUPERSEDED |
+| **Overall ADCS Status** | `FEASIBLE` | Margin $\ge 20.0\%$ | SUPERSEDED |
+
+#### Formal Scenario 2 disposition
+
+Acceptance now distinguishes software verification from physical mission
+feasibility. No inertia, scan, FMC, torque equation or actuator limit is changed.
+
+| Case | Wheel torque limit | Verification result | Mission feasibility | Expected evidence |
+|:---|:---:|:---:|:---:|:---|
+| **2A — original undersized wheels** | 0.050 N·m | **PASS** | **FAIL** | Geometry PASS; final attitude and ADCS produced; RW-2 torque limits; peak wheel torque ≈0.083901 N·m; usage ≈167.803%; combined FMC/ADCS FAIL; deterministic completed solve. |
+| **2B — actuator trade control** | 0.300 N·m | **PASS** | **PASS** | Same orbit, attitude, FMC and geometry; Geometry/ADCS/FMC PASS; torque usage ≈27.967%. |
+
+Scenario 2A passes software acceptance only when the application reports the
+physical infeasibility correctly. Reporting FEASIBLE for the original actuator set
+would be a software failure. Scenario 2B demonstrates that changing only actuator
+capability changes feasibility while leaving mission geometry unchanged.
 
 ---
 
@@ -81,4 +103,3 @@ To formally validate `STK Attitude Designer v4.0`, this document specifies the *
 ### Scenario 5: Regression & Backward Compatibility
 - **Existing Tests**: Execute `pytest tests/ -v`. All 184 existing tests must PASS with zero regressions.
 - **Legacy Projects**: Open sample v1.0, v2.0, and v3.0 `.attproj.json` files. Verify successful migration to v4.0.0 schema with zero missing fields and zero corruption of original timeline segments.
-

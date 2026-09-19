@@ -141,7 +141,7 @@ def test_one_entry_point_produces_complete_roll_fmc_mission(large_roll_solution)
     assert result.summary_metrics["s_max"] is None
 
 
-def test_small_and_large_wheels_change_only_actuator_feasibility(large_roll_solution):
+def test_scenario_2a_and_2b_actuator_trade_changes_only_feasibility(large_roll_solution):
     small = solve_mission(mission_project(torque=0.05))
     large = large_roll_solution
     assert small.geometry_status == large.geometry_status == GeometryFeasibility.PASS
@@ -151,7 +151,12 @@ def test_small_and_large_wheels_change_only_actuator_feasibility(large_roll_solu
         small.mission_geometry.footprint_center_ecef_m,
         large.mission_geometry.footprint_center_ecef_m,
     )
-    assert small.summary_metrics["worst_rw_torque_usage"] > 1.0
+    assert small.summary_metrics["worst_rw_torque_usage"] == pytest.approx(
+        1.67803, abs=1e-5
+    )
+    assert large.summary_metrics["worst_rw_torque_usage"] == pytest.approx(
+        0.279671, abs=1e-6
+    )
 
 
 def test_ground_lock_complete_solution_preserves_phase4_residual():

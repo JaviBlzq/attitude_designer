@@ -687,17 +687,24 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   speed, drift, pitch-rate and torque gates. Scenario 4 passes the offline STK 13
   parser/header, uniform time, monotonicity and unit-quaternion checks for both
   modes. Scenario 5 migration and the complete regression suite pass.
-- Blocking Scenario 2 finding: geometry and FMC kinematics pass, but the approved
-  ±6 degree, 0.1 Hz roll with `Ixx=4 kg m²` requires **0.165149 Nm** peak body
-  torque and **0.083901 Nm** peak wheel torque. The specified 0.050 Nm wheels reach
-  **167.803%** torque usage, so ADCS status is correctly FAIL. The implementation
-  does not hide this by summing per-axis wheel ratings or weakening the solver.
+- Scenario 2 formal disposition: the original acceptance text expected the 0.050
+  N·m wheels to be feasible, but that expectation is inconsistent with the
+  unchanged validated dynamics. Scenario 2A is now explicitly **software
+  verification PASS / mission feasibility FAIL**: geometry and FMC kinematics
+  pass, the solve completes deterministically, and it correctly reports RW-2 at
+  **0.083901 N·m**, **167.803%** usage and combined FAIL. Scenario 2B changes only
+  the wheel limit to 0.300 N·m and gives Geometry/ADCS/FMC PASS at **27.967%**
+  usage with identical geometry. The ambiguity is resolved without summing
+  per-axis wheel ratings, weakening the solver or tuning scientific inputs.
 - Validation: **20 new Phase 8 tests**; full suite **428 passed, 2 skipped** on
   Python **3.9.4** and **3.12.10**. Ruff, compileall and strict MkDocs results are
   recorded in the Phase 8 acceptance report.
 - Manual evidence: the live STK Python API/import test remains skipped because STK
   is not installed. Physical-display GPU performance, ten-minute leak testing and
-  subjective visual workflows remain unclaimed operator evidence.
-- Release status: **NOT READY**. Automated implementation is complete, but the
-  contradictory Scenario 2 actuator acceptance gate and unavailable mandatory
-  manual/native-STK evidence remain blocking. No merge, tag or release was made.
+  subjective visual workflows remain unclaimed operator evidence. Exact operator
+  procedures are recorded in `39_physical_gui_validation.md` and
+  `40_stk13_native_validation.md`; neither checklist is pre-marked as passing.
+- Release status: **NOT READY**. Automated implementation and Scenario 2 software
+  acceptance are complete. Only physical GUI/display/GPU validation and native
+  STK 13 import/playback evidence remain blocking. No merge, tag or release was
+  made.

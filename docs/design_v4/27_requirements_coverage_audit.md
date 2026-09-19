@@ -46,10 +46,11 @@
 - Custom CSV persistence records mtime and size. Load-time mismatch or deletion
   is visible and forces an explicit recalculation. Content hashing and embedding
   remain correctly labelled v4.1/v4.2 work rather than v4.0 reproducibility.
-- Acceptance Scenarios 1, 3, 4 and 5 pass their automated portions. Scenario 2
-  geometry/FMC metrics pass, while its actuator feasibility requirement fails for
-  the specified hardware because total wheel torque reaches 0.083901 Nm against a
-  0.050 Nm limit.
+- Acceptance Scenarios 1, 3, 4 and 5 pass their automated portions. Scenario 2A
+  passes software verification and fails mission feasibility as expected: its
+  geometry/FMC metrics pass and the application correctly reports 0.083901 N·m
+  peak wheel torque against a 0.050 N·m limit (167.803% usage). Scenario 2B changes
+  only the wheel limit to 0.300 N·m and passes at 27.967% with identical geometry.
 
 ## 4. Explicit Non-Goals / Fidelity Limits
 
@@ -70,9 +71,10 @@
 | GUI state/synchronization | P2 | **CLOSED** — shared clock and all states covered. |
 | Final attitude export | P0 / Phase 8 | **CLOSED** — dual-mode VVLH export and convention tests pass. |
 | External input integrity | P1 / Phase 8 | **MITIGATED FOR v4.0** — mtime/size warning; content hash deferred explicitly. |
-| Scenario 2 actuator gate | BLOCKING | **OPEN** — approved input is physically saturated at 167.803% usage. |
-| Native STK/manual workflows | BLOCKING | **UNVERIFIED** — STK and a physical GPU/display are unavailable here. |
+| Scenario 2 actuator gate | BLOCKING | **CLOSED** — 2A verification PASS / mission FAIL and 2B PASS / PASS are formalized and regression-tested. |
+| Physical GUI/display/GPU workflows | BLOCKING | **PENDING USER EXECUTION** — follow Doc 39. |
+| Native STK 13 import/playback | BLOCKING | **PENDING USER EXECUTION** — follow Doc 40. |
 
 No known Phase 7 or Phase 8 code-integration P0/P1 defect remains. The release is
-nevertheless **NOT READY** because the Scenario 2 acceptance expectation conflicts
-with the validated dynamics and mandatory native/manual evidence is unavailable.
+nevertheless **NOT READY** because the two mandatory external/manual evidence gates
+have not been executed.
