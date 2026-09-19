@@ -661,3 +661,43 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   on a physical display.
 - Scope: no target/AOI tracking, new propagation, ray tracing, FMC law or ADCS
   solver was added to UI code. No merge or release was performed.
+
+## PHASE 8 IMPLEMENTED — STK export v4 and acceptance verification
+
+- Dual export: `write_attitude_file()` remains compatible with the legacy
+  programmed-attitude path. `write_mission_attitude_file()` exports
+  `MissionSolution.final_attitude` for VVLH, converts the stored Body-to-VVLH
+  quaternion to STK reference-to-body exactly once, preserves scalar-last order,
+  unwraps signs, and applies the same Lagrange/header/time/norm guards.
+- Export UX: `PreExportDialog` defaults to Programmed Attitude and enables Final
+  Attitude only for a current mission result in VVLH. Selection revalidates the
+  chosen time/quaternion arrays, shows FMC status, and displays a prominent
+  double-FMC warning. MainWindow dispatches to the selected writer while legacy
+  and geometry-disabled projects retain their original behavior.
+- External CSV mitigation: project saves record `mtime_ns` and byte length for
+  Custom CSV inputs. Load detects changed or missing files, records an explicit
+  warning, leaves the GUI stale/export-disabled, and requires deliberate
+  recalculation. This is the approved v4.0 metadata warning, not content hashing
+  or an embedded-data portability claim.
+- Acceptance automation: deterministic tests cover the 561 km nadir baseline,
+  70% FMC roll scenario, Ground Lock, both STK export variants, v1/v2/v3
+  migration, quaternion convention/norm/time integrity, the export dialog and
+  CSV metadata warnings.
+- Scenario results: Scenario 1 and Scenario 3 meet their quantitative geometry,
+  speed, drift, pitch-rate and torque gates. Scenario 4 passes the offline STK 13
+  parser/header, uniform time, monotonicity and unit-quaternion checks for both
+  modes. Scenario 5 migration and the complete regression suite pass.
+- Blocking Scenario 2 finding: geometry and FMC kinematics pass, but the approved
+  ±6 degree, 0.1 Hz roll with `Ixx=4 kg m²` requires **0.165149 Nm** peak body
+  torque and **0.083901 Nm** peak wheel torque. The specified 0.050 Nm wheels reach
+  **167.803%** torque usage, so ADCS status is correctly FAIL. The implementation
+  does not hide this by summing per-axis wheel ratings or weakening the solver.
+- Validation: **20 new Phase 8 tests**; full suite **428 passed, 2 skipped** on
+  Python **3.9.4** and **3.12.10**. Ruff, compileall and strict MkDocs results are
+  recorded in the Phase 8 acceptance report.
+- Manual evidence: the live STK Python API/import test remains skipped because STK
+  is not installed. Physical-display GPU performance, ten-minute leak testing and
+  subjective visual workflows remain unclaimed operator evidence.
+- Release status: **NOT READY**. Automated implementation is complete, but the
+  contradictory Scenario 2 actuator acceptance gate and unavailable mandatory
+  manual/native-STK evidence remain blocking. No merge, tag or release was made.

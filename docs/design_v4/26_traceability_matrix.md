@@ -1,9 +1,9 @@
 # 26 — Full Traceability Matrix
 
 **Document ID**: DES-V4-26
-**Status**: Pre-Phase 8 Systems Review
+**Status**: Phase 8 implementation and acceptance review
 **Branch**: feature/v4-mission-geometry
-**Baseline**: Phase 7 implementation candidate — 408 passed, 2 skipped
+**Baseline**: Phase 8 implementation candidate — 428 passed, 2 skipped
 
 This document provides a FULL REQUIREMENT TRACEABILITY MATRIX for STK Attitude Designer v4.
 
@@ -129,6 +129,7 @@ This document provides a FULL REQUIREMENT TRACEABILITY MATRIX for STK Attitude D
 | REQ-MIG-04 | legacy enabled default=False | P6-02 | `domain/project_migration.py` | `test_project_migration_v4.py` | IMPLEMENTED, TESTED | - |
 | REQ-MIG-05 | Schema version 4.0.0 | - | `domain/project_migration.py` | `test_project_migration_v4.py` | IMPLEMENTED, TESTED | - |
 | REQ-MIG-06 | v4 project roundtrip | - | `domain/project_migration.py` | `test_project_migration_v4.py` | IMPLEMENTED, TESTED | - |
+| REQ-MIG-07 | External Custom CSV metadata warning | Doc 34 | `exporters/project_serializer.py` | `test_external_csv_integrity.py` | IMPLEMENTED, TESTED | v4.0 uses mtime/size, not content hashing. |
 
 ## Domain: State Machine
 
@@ -180,10 +181,11 @@ This document provides a FULL REQUIREMENT TRACEABILITY MATRIX for STK Attitude D
 | REQ-EXP-01 | STK 13 .a file writer | - | `stk/attitude_writer.py` | `test_io_export.py` (5 tests) | IMPLEMENTED, TESTED | - |
 | REQ-EXP-02 | Quaternion scalar-last convention | - | `stk/attitude_writer.py` | `test_io_export.py` | IMPLEMENTED, TESTED | - |
 | REQ-EXP-03 | Lagrange interpolation | - | `stk/attitude_writer.py` | `test_io_export.py` | IMPLEMENTED | - |
-| REQ-EXP-04 | Pre-export dialog | - | `ui/export_dialog.py` | `test_io_export.py` | IMPLEMENTED | - |
-| REQ-EXP-05 | Quaternion norm check (atol=1e-8) | - | `stk/attitude_writer.py` | `test_io_export.py` | IMPLEMENTED | - |
-| REQ-EXP-06 | Exports PROGRAMMED attitude only | - | `stk/attitude_writer.py` | `test_io_export.py` | IMPLEMENTED | FMC-corrected attitude not exported. |
-| REQ-EXP-07 | v4 final attitude export | Phase 8 | - | - | DESIGNED | Phase 8 implementation pending. |
+| REQ-EXP-04 | Dual-mode pre-export dialog | Doc 33 | `ui/export_dialog.py` | `test_stk_export_v4.py` | IMPLEMENTED, TESTED | Programmed remains default. |
+| REQ-EXP-05 | Quaternion norm check (atol=1e-8 writer) | - | `stk/attitude_writer.py` | `test_io_export.py`, `test_stk_export_v4.py` | IMPLEMENTED, TESTED | - |
+| REQ-EXP-06 | Legacy programmed attitude compatibility | Doc 33 | `stk/attitude_writer.py` | `test_stk_export_v4.py` | IMPLEMENTED, TESTED | Output path and convention preserved. |
+| REQ-EXP-07 | v4 final attitude export | Doc 33 | `stk/attitude_writer.py`, `ui/main_window.py` | `test_stk_export_v4.py`, acceptance Scenario 4 | IMPLEMENTED, TESTED | VVLH only by approved v4.0 scope. |
+| REQ-EXP-08 | Double-FMC warning and FMC badge | Doc 33 | `ui/export_dialog.py` | `test_stk_export_v4.py` | IMPLEMENTED, TESTED | Prevents ambiguous downstream composition. |
 
 ## Domain: Offline Operation
 
@@ -198,8 +200,8 @@ This document provides a FULL REQUIREMENT TRACEABILITY MATRIX for STK Attitude D
 
 | Req ID | Requirement | Design Doc | Module(s) | Test(s) | Status | Remaining Gap |
 | --- | --- | --- | --- | --- | --- | --- |
-| REQ-PYC-01 | Python 3.9.4 compatibility | - | - | CI | IMPLEMENTED, TESTED | 408 passed, 2 skipped. |
-| REQ-PYC-02 | Python 3.12.10 compatibility | - | - | CI | IMPLEMENTED, TESTED | 408 passed, 2 skipped. |
+| REQ-PYC-01 | Python 3.9.4 compatibility | - | - | CI | IMPLEMENTED, TESTED | 428 passed, 2 skipped. |
+| REQ-PYC-02 | Python 3.12.10 compatibility | - | - | CI | IMPLEMENTED, TESTED | 428 passed, 2 skipped. |
 | REQ-PYC-03 | `from __future__ import annotations` | - | - | - | IMPLEMENTED | Applied across v4 modules. |
 
 ---
@@ -208,11 +210,11 @@ This document provides a FULL REQUIREMENT TRACEABILITY MATRIX for STK Attitude D
 
 | Status | Count |
 | --- | --- |
-| **IMPLEMENTED** (No Tests) | 7 |
-| **IMPLEMENTED, TESTED** | 67 |
-| **DESIGNED** | 3 |
+| **IMPLEMENTED** (No Tests) | 4 |
+| **IMPLEMENTED, TESTED** | 73 |
+| **DESIGNED** | 2 |
 | **DEFERRED** | 1 |
 | **DELIBERATE OMISSION** | 3 |
-| **TOTAL REQUIREMENTS** | 81 |
+| **TOTAL REQUIREMENTS** | 83 |
 
-*Generated at 2026-09-17*
+*Updated at 2026-09-19*

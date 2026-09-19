@@ -118,3 +118,14 @@ sequenceDiagram
   * Legacy absolute maneuvers are preserved under `ProgramMode.ABSOLUTE`.
   * New v4 blocks include `orbit` (TLE or Keplerian elements), `sensor` (rectangular or conical FOV and mounting offsets), `fmc` (mode, slowdown, dwell window, quintic ramp), and reaction wheel pyramid cant angles.
 
+### External Custom CSV integrity
+
+When a project is saved, every referenced Custom CSV records its byte length and
+nanosecond modification timestamp. Loading compares those values with the current
+file. A changed or missing dependency produces an amber warning, leaves export
+disabled, and requires an explicit recalculation.
+
+This v4.0 safeguard is a metadata warning, not a content hash: project files are
+not fully self-contained and copied files can preserve metadata. Content hashing
+is planned for v4.1; optional embedded input data remains a later portability
+feature.

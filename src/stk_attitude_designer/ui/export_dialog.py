@@ -9,15 +9,20 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFrame,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
+    QRadioButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+from scipy.spatial.transform import Rotation
 
 from ..domain.project import Project
+from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution, Severity
+from ..stk.conventions import StkConventions
 
 
 class PreExportDialog(QDialog):
@@ -28,10 +33,12 @@ class PreExportDialog(QDialog):
         project: Project,
         solution: AttitudeSolution,
         parent: typing.Optional[QWidget] = None,
+        mission_solution: typing.Optional[MissionSolution] = None,
     ):
         super().__init__(parent)
         self.project = project
         self.solution = solution
+        self.mission_solution = mission_solution
         self.setWindowTitle("STK 13 Attitude Pre-Export Summary & Compliance Check")
         self.setMinimumSize(640, 560)
         self.resize(680, 620)
@@ -52,6 +59,43 @@ class PreExportDialog(QDialog):
         sub.setWordWrap(True)
         sub.setStyleSheet("color: #94a3b8; font-size: 12px;")
         layout.addWidget(sub)
+
+        mode_box = QGroupBox("Attitude to export")
+        mode_layout = QVBoxLayout(mode_box)
+        self.programmed_radio = QRadioButton("Programmed Attitude (legacy)")
+        self.programmed_radio.setChecked(True)
+        self.final_radio = QRadioButton("Final Attitude (FMC-corrected)")
+        final_available = bool(
+            self.mission_solution is not None
+            and self.mission_solution.final_attitude is not None
+            and self.project.config.reference_frame.value == "VVLH"
+        )
+        self.final_radio.setEnabled(final_available)
+        if not final_available:
+            self.final_radio.setToolTip(
+                "Requires a current Mission Geometry solution in the VVLH reference frame."
+            )
+        mode_layout.addWidget(self.programmed_radio)
+        mode_layout.addWidget(self.final_radio)
+        self.fmc_status_badge = QLabel(self._fmc_status_text())
+        self.fmc_status_badge.setStyleSheet(
+            "color: #cbd5e1; background:#1e293b; border:1px solid #475569; "
+            "padding:4px 7px; border-radius:3px;"
+        )
+        mode_layout.addWidget(self.fmc_status_badge)
+        self.double_fmc_warning = QLabel(
+            "WARNING: Final attitude already includes FMC pointing correction. "
+            "Do not apply additional FMC in STK."
+        )
+        self.double_fmc_warning.setWordWrap(True)
+        self.double_fmc_warning.setStyleSheet(
+            "color:#fde68a; background:#422006; border:1px solid #f59e0b; padding:6px;"
+        )
+        self.double_fmc_warning.setVisible(False)
+        mode_layout.addWidget(self.double_fmc_warning)
+        self.selected_validation_label = QLabel()
+        mode_layout.addWidget(self.selected_validation_label)
+        layout.addWidget(mode_box)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -261,6 +305,56 @@ class PreExportDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self.programmed_radio.toggled.connect(self._refresh_export_mode)
+        self.final_radio.toggled.connect(self._refresh_export_mode)
+        self._refresh_export_mode()
+
+    @property
+    def export_final_attitude(self) -> bool:
+        """Whether the user explicitly selected the FMC-composed export path."""
+        return self.final_radio.isChecked()
+
+    def _selected_arrays(self) -> tuple[np.ndarray, np.ndarray]:
+        if self.export_final_attitude:
+            if self.mission_solution is None or self.mission_solution.final_attitude is None:
+                raise ValueError("Final mission attitude is unavailable")
+            final = self.mission_solution.final_attitude
+            return (
+                final.time_s,
+                StkConventions.to_stk_quaternions(
+                    # The stored quaternion maps body to VVLH; the convention
+                    # adapter performs the required reference-to-body inverse.
+                    Rotation.from_quat(final.quaternion_xyzw)
+                ),
+            )
+        return self.solution.time_s, self.solution.quaternion_stk
+
+    def _refresh_export_mode(self) -> None:
+        self.double_fmc_warning.setVisible(self.export_final_attitude)
+        try:
+            time_s, quaternions = self._selected_arrays()
+            norm_error = float(np.max(np.abs(np.linalg.norm(quaternions, axis=1) - 1.0)))
+            monotonic = bool(len(time_s) > 1 and np.all(np.diff(time_s) > 0))
+            valid = norm_error < 1e-6 and monotonic
+            self.selected_validation_label.setText(
+                f"Selected profile: {'PASS' if valid else 'FAIL'} · "
+                f"max quaternion norm error {norm_error:.2e} · "
+                f"timestamps {'monotonic' if monotonic else 'invalid'}"
+            )
+            self.selected_validation_label.setStyleSheet(
+                f"color: {'#6ee7b7' if valid else '#fca5a5'}; font-weight:bold;"
+            )
+            self.proceed_btn.setEnabled(valid)
+        except (TypeError, ValueError) as exc:
+            self.selected_validation_label.setText(f"Selected profile: FAIL · {exc}")
+            self.selected_validation_label.setStyleSheet("color:#fca5a5; font-weight:bold;")
+            self.proceed_btn.setEnabled(False)
+
+    def _fmc_status_text(self) -> str:
+        if self.mission_solution is None or self.mission_solution.fmc_status is None:
+            return "FMC status: unavailable"
+        status = self.mission_solution.fmc_status.value
+        return f"FMC status: {status}"
 
     def _create_card(self, title: str) -> tuple[QFrame, QVBoxLayout]:
         frame = QFrame()

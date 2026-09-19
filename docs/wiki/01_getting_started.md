@@ -51,7 +51,7 @@ To verify that the installation succeeded and all core dependencies are satisfie
 ```powershell
 pytest -q
 ```
-Expected result: `408 passed, 2 skipped` (the skipped tests cover the optional live STK COM API connector and headless PyVista fallback when VTK offscreen is active).
+Expected result: `428 passed, 2 skipped` (the skipped tests cover the optional live STK COM API connector and headless PyVista fallback when VTK offscreen is active).
 
 ---
 

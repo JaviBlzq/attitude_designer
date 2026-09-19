@@ -57,7 +57,12 @@ from ..exporters import (
 from ..logger import get_log_file_path
 from ..pipeline import solve_mission
 from ..resources import resource_path
-from ..stk import send_attitude_to_stk, stk_api_available, write_attitude_file
+from ..stk import (
+    send_attitude_to_stk,
+    stk_api_available,
+    write_attitude_file,
+    write_mission_attitude_file,
+)
 from ..viewer import AttitudeViewer, PlaybackController
 from .adcs_panel import AdcsPanel
 from .export_dialog import PreExportDialog
@@ -1132,7 +1137,18 @@ class MainWindow(QMainWindow):
             self._project_replaced()
             self._dirty = False
             self.load_into_ui()
-            self.schedule_regeneration()
+            if self.project.external_input_warnings:
+                warning = "\n".join(self.project.external_input_warnings)
+                self._set_solution_state(
+                    SolutionState.STALE,
+                    "External CSV changed since the project was saved — recalculate explicitly.",
+                    warning,
+                )
+                self.statusBar().showMessage(self.project.external_input_warnings[0], 10000)
+                if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                    QMessageBox.warning(self, "External CSV changed", warning)
+            else:
+                self.schedule_regeneration()
             logger.info("Successfully opened project from %s", path)
         except Exception as exc:  # noqa: BLE001 - GUI action boundary
             logger.error("Failed to load project from %s: %s", path, exc)
@@ -1243,22 +1259,42 @@ class MainWindow(QMainWindow):
         if not self._is_current_solution():
             return
 
+        export_final = False
         # Show pre-export verification dialog unless offscreen/testing
         if not skip_dialog and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
-            dialog = PreExportDialog(self.project, self.solution, self)
+            exportable_mission = (
+                self.mission_solution
+                if self.project.mission_geometry.enabled
+                and self.mission_solution is not None
+                and self.mission_solution.final_attitude is not None
+                else None
+            )
+            dialog = PreExportDialog(
+                self.project,
+                self.solution,
+                self,
+                mission_solution=exportable_mission,
+            )
             from PySide6.QtWidgets import QDialog
 
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
+            export_final = dialog.export_final_attitude
 
-        suggested = f"{self.project.config.project_name.replace(' ', '_')}_attitude.a"
+        suffix = "final_attitude" if export_final else "attitude"
+        suggested = f"{self.project.config.project_name.replace(' ', '_')}_{suffix}.a"
         path, _ = QFileDialog.getSaveFileName(
             self, "Export STK 13 attitude", suggested, "STK Attitude (*.a)"
         )
         if not path or not self._is_current_solution():
             return
         try:
-            report = write_attitude_file(path, self.project.config, self.solution)
+            if export_final:
+                report = write_mission_attitude_file(
+                    path, self.project.config, self.mission_solution
+                )
+            else:
+                report = write_attitude_file(path, self.project.config, self.solution)
             logger.info(
                 "Exported STK attitude file to %s (%d samples)", report.path, report.sample_count
             )

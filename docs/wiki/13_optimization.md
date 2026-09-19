@@ -75,3 +75,12 @@ The solver implements a robust **Golden-Section Search** across a bracketed para
    * Peak torque and momentum margins at the optimal operating point.
 6. Click **Apply Optimization** to commit the optimized parameter directly into the active project document, triggering a fresh recalculation.
 
+---
+
+## 4. FMC maximum feasible slowdown (`s_max`)
+
+The FMC panel provides a separate background feasibility study for the maximum
+slowdown supported by the current reaction-wheel configuration. `s_max` is not
+part of every mission solve and never replaces the requested slowdown silently.
+Review the returned limiting constraint and margin, then click **Apply** explicitly
+if the study value should become the project request.

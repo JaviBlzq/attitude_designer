@@ -1,8 +1,8 @@
 # 27 — Requirements Coverage Audit
 **Document ID**: DES-V4-27
-**Status**: Phase 7 post-implementation / pre-Phase 8
+**Status**: Phase 8 post-implementation acceptance audit
 **Branch**: `feature/v4-mission-geometry`
-**Validation baseline**: 408 passed, 2 skipped
+**Validation baseline**: 428 passed, 2 skipped
 
 ## 1. Fully Implemented and Tested
 
@@ -38,13 +38,18 @@
   state and synchronization paths. Their visual quality and observed FPS remain
   operator acceptance tasks.
 
-## 3. Remaining Phase 8 Scope
+## 3. Phase 8 coverage
 
-- Final-attitude STK export policy and provenance. Phase 7 deliberately preserves
-  the legacy programmed-attitude exporter pending Doc 33 resolution.
-- External Custom CSV content hashing. The Phase 6 configuration digest hashes
-  the path, not file bytes; Phase 8 owns integrity/provenance hardening.
-- Validation dataset/report packaging and the v4 release gate.
+- Programmed and Final Mission Attitude are explicit export modes. Programmed is
+  the backward-compatible default; Final is VVLH-only and carries a double-FMC
+  warning. Both paths have offline STK 13 parser, quaternion and time tests.
+- Custom CSV persistence records mtime and size. Load-time mismatch or deletion
+  is visible and forces an explicit recalculation. Content hashing and embedding
+  remain correctly labelled v4.1/v4.2 work rather than v4.0 reproducibility.
+- Acceptance Scenarios 1, 3, 4 and 5 pass their automated portions. Scenario 2
+  geometry/FMC metrics pass, while its actuator feasibility requirement fails for
+  the specified hardware because total wheel torque reaches 0.083901 Nm against a
+  0.050 Nm limit.
 
 ## 4. Explicit Non-Goals / Fidelity Limits
 
@@ -63,9 +68,11 @@
 | Offline coastline asset | P0 | **CLOSED** — packaged and offline-load tested. |
 | Wiki alignment | P1 | **CLOSED** — operational chapters and counts updated. |
 | GUI state/synchronization | P2 | **CLOSED** — shared clock and all states covered. |
-| Final attitude export | P0 / Phase 8 | **OPEN FOR PHASE 8**, not a Phase 7 defect. |
-| External input digest | P1 / Phase 8 | **OPEN FOR PHASE 8**, documented owner established. |
+| Final attitude export | P0 / Phase 8 | **CLOSED** — dual-mode VVLH export and convention tests pass. |
+| External input integrity | P1 / Phase 8 | **MITIGATED FOR v4.0** — mtime/size warning; content hash deferred explicitly. |
+| Scenario 2 actuator gate | BLOCKING | **OPEN** — approved input is physically saturated at 167.803% usage. |
+| Native STK/manual workflows | BLOCKING | **UNVERIFIED** — STK and a physical GPU/display are unavailable here. |
 
-No known Phase 7 P0/P1 implementation blocker remains. Physical-display
-performance evidence is explicitly unverified and must not be represented as a
-manual acceptance pass.
+No known Phase 7 or Phase 8 code-integration P0/P1 defect remains. The release is
+nevertheless **NOT READY** because the Scenario 2 acceptance expectation conflicts
+with the validated dynamics and mandatory native/manual evidence is unavailable.

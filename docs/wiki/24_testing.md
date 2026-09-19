@@ -28,7 +28,7 @@ pytest tests/test_adcs_v3.py
 pytest tests/test_logger.py
 ```
 
-Expected result: **408 passed, 2 skipped** in approximately one minute.
+Expected result: **428 passed, 2 skipped** in approximately one minute.
 
 ---
 
@@ -58,11 +58,17 @@ graph TD
     subgraph Interop ["3. Exporters & File Formats"]
         T12[test_io_export.py: .a header, quaternions norm error]
         T13[test_project_migration_v4.py: v1-v4 schema migrations]
+        T16[test_stk_export_v4.py: programmed/final export modes]
+        T17[test_external_csv_integrity.py: metadata warnings]
     end
 
     subgraph GUI ["4. Desktop UI Tests (pytest-qt)"]
         T14[test_gui.py: Signal wiring, tabs, state machine]
         T15[test_logger.py: Logging, UTF-8 preservation, menu action]
+    end
+
+    subgraph Acceptance ["5. v4 Acceptance Scenarios"]
+        T18[tests/acceptance: nominal, FMC, Ground Lock, STK, migration]
     end
 ```
 

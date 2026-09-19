@@ -108,6 +108,9 @@ class Project:
     sensor: SensorDefinition | None = None
     fmc: FMCConfig | None = None
     mission_geometry: MissionGeometryConfig = field(default_factory=MissionGeometryConfig)
+    external_input_warnings: list[str] = field(
+        default_factory=list, repr=False, compare=False
+    )
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)

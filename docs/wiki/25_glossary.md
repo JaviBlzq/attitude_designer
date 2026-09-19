@@ -17,6 +17,7 @@ summary: Alphabetical glossary of spacecraft attitude determination and control 
 * **CoM**: Center of Mass.
 * **DCM**: Direction Cosine Matrix ($3 \times 3$ orthogonal rotation matrix $\mathbf{R} \in SO(3)$).
 * **DoD**: Depth of Discharge. Percentage of battery capacity consumed.
+* **ECEF**: Earth-Centered, Earth-Fixed rotating Cartesian reference frame.
 * **FMC**: Forward Motion Compensation. Ground-imaging scanning to eliminate optical smear.
 * **FOV**: Field of View.
 * **GNC**: Guidance, Navigation, and Control.
@@ -27,8 +28,13 @@ summary: Alphabetical glossary of spacecraft attitude determination and control 
 * **QPA**: Qt Platform Abstraction (`windows`, `offscreen`, `xcb`, `cocoa`).
 * **RIC**: Radial, In-track, Cross-track satellite orbital frame.
 * **RW**: Reaction Wheel.
+* **SGP4**: Simplified General Perturbations 4, the standard TLE propagation model.
 * **SoC**: State of Charge. Normalized percentage of available battery energy storage ($0 - 100\%$).
 * **STK**: Systems Tool Kit (commercial astrodynamics software by Ansys/AGI).
+* **TEME**: True Equator, Mean Equinox, the native output frame of SGP4.
+* **TLE**: Two-Line Element set containing mean orbital elements for SGP4.
+* **VVLH**: Vehicle Velocity Local Horizontal orbital frame used as the mission attitude reference.
+* **WGS84**: World Geodetic System 1984 reference ellipsoid used for Earth geometry.
 * **YPR**: Yaw, Pitch, Roll Euler rotation sequence.
 
 ---
@@ -59,4 +65,3 @@ summary: Alphabetical glossary of spacecraft attitude determination and control 
 | $\mathbf{n}_{\text{sa}}$ | Unit solar array outward normal vector | Dimensionless |
 | $\eta_{\cos}$ | Solar panel cosine illumination efficiency | Dimensionless ($0 - 1$) |
 | $E_{\text{batt}}$ | Battery stored electrical energy | $\text{W}\cdot\text{h}$ |
-

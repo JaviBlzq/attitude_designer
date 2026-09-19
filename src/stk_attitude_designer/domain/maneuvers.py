@@ -135,6 +135,8 @@ class CustomManeuver(ManeuverBase):
     csv_path: str = ""
     duration_s: float = 10.0
     axes: list[str] = field(default_factory=lambda: ["Roll", "Pitch", "Yaw"])
+    csv_mtime_ns: int | None = None
+    csv_size_bytes: int | None = None
     type_name: ClassVar[str] = "custom"
 
 
