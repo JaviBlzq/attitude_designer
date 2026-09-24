@@ -54,8 +54,8 @@ class MissionPanel(QWidget):
             ("Preview FPS", self.fps),
         ):
             form.addRow(label, widget)
-        advanced = QGroupBox("Advanced STK export")
-        af = QFormLayout(advanced)
+        self.advanced_group = QGroupBox("Advanced mission and STK export")
+        af = QFormLayout(self.advanced_group)
         self.axes = QLineEdit()
         self.axes.setPlaceholderText("Optional, e.g. AWB VVLH")
         self.interpolation = QComboBox()
@@ -71,11 +71,10 @@ class MissionPanel(QWidget):
             ("Interpolation", self.interpolation),
             ("Order", self.order),
             ("Format", self.format),
-            ("Payload boresight", self.boresight),
         ):
             af.addRow(label, widget)
         layout.addWidget(mission)
-        layout.addWidget(advanced)
+        layout.addWidget(self.advanced_group)
         layout.addStretch()
         for w in (self.name, self.epoch, self.central_body, self.axes):
             w.textChanged.connect(self._emit)
@@ -163,3 +162,6 @@ class MissionPanel(QWidget):
         c.interpolation_order = self.order.value()
         c.export_format = self.format.currentText()
         c.boresight_axis = self.boresight.currentText()
+
+    def set_advanced_mode(self, advanced: bool) -> None:
+        self.advanced_group.setVisible(advanced)

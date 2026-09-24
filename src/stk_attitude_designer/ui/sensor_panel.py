@@ -7,6 +7,7 @@ from typing import Optional
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -40,7 +41,8 @@ class SensorPanel(QGroupBox):
         modes.addWidget(self.conical_radio)
         root.addLayout(modes)
 
-        form = QFormLayout()
+        self.form = QFormLayout()
+        form = self.form
         self.cross_fov = self._spin(0.01, 179.99, 1.5, 3, "°")
         self.along_fov = self._spin(0.01, 179.99, 0.5, 3, "°")
         self.cone_half_angle = self._spin(0.005, 89.99, 5.0, 3, "°")
@@ -61,12 +63,17 @@ class SensorPanel(QGroupBox):
         form.addRow(self.along_label, self.along_fov)
         form.addRow(self.cone_label, self.cone_half_angle)
         form.addRow(self.resolution_label, self.conical_resolution)
-        form.addRow("Mount yaw", self.yaw)
-        form.addRow("Mount pitch", self.pitch)
-        form.addRow("Mount roll", self.roll)
-        form.addRow("Offset X", self.offset_x)
-        form.addRow("Offset Y", self.offset_y)
-        form.addRow("Offset Z", self.offset_z)
+        self.mount_rows = []
+        for label, field in (
+            ("Mount yaw", self.yaw),
+            ("Mount pitch", self.pitch),
+            ("Mount roll", self.roll),
+            ("Offset X", self.offset_x),
+            ("Offset Y", self.offset_y),
+            ("Offset Z", self.offset_z),
+        ):
+            form.addRow(label, field)
+            self.mount_rows.extend((form.labelForField(field), field))
         root.addLayout(form)
 
         self.swath_label = QLabel("Swath: — | Along-track: —")
@@ -96,6 +103,19 @@ class SensorPanel(QGroupBox):
             widget.valueChanged.connect(self.changed)
         self.rectangular_radio.setChecked(True)
         self._mode_changed()
+        self.set_advanced_mode(False)
+
+    def attach_boresight_control(self, control: QComboBox) -> None:
+        """Place the single project boresight editor in the sensor workflow."""
+        self.boresight = control
+        self.form.insertRow(0, "Boresight", control)
+
+    def set_advanced_mode(self, advanced: bool) -> None:
+        self._advanced_mode = advanced
+        for widget in self.mount_rows:
+            widget.setVisible(advanced)
+        self.resolution_label.setVisible(advanced and self.conical_radio.isChecked())
+        self.conical_resolution.setVisible(advanced and self.conical_radio.isChecked())
 
     @staticmethod
     def _spin(low, high, value, decimals, suffix):
@@ -113,10 +133,12 @@ class SensorPanel(QGroupBox):
         for widget in (
             self.cone_label,
             self.cone_half_angle,
-            self.resolution_label,
-            self.conical_resolution,
         ):
             widget.setVisible(not rectangular)
+        self.resolution_label.setVisible(not rectangular and getattr(self, "_advanced_mode", False))
+        self.conical_resolution.setVisible(
+            not rectangular and getattr(self, "_advanced_mode", False)
+        )
         self.changed.emit()
 
     def load(self, sensor: Optional[SensorDefinition]) -> None:

@@ -47,6 +47,7 @@ class FMCPanel(QGroupBox):
         root.addLayout(modes)
 
         slowdown = QHBoxLayout()
+        slowdown.addWidget(QLabel("Requested slowdown"))
         self.slowdown_slider = QSlider(Qt.Orientation.Horizontal)
         self.slowdown_slider.setRange(0, 100)
         self.slowdown_spin = QDoubleSpinBox()
@@ -61,7 +62,8 @@ class FMCPanel(QGroupBox):
         self.integration_multiplier_label = QLabel("Optical integration multiplier: 3.33×")
         root.addWidget(self.integration_multiplier_label)
 
-        form = QFormLayout()
+        self.advanced_group = QGroupBox("Advanced interval and constraints")
+        form = QFormLayout(self.advanced_group)
         self.start_time = self._spin(0.0, 1e7, 10.0, " s")
         self.end_time = self._spin(0.001, 1e7, 40.0, " s")
         self.transition_time = self._spin(0.001, 1e6, 3.0, " s")
@@ -70,7 +72,7 @@ class FMCPanel(QGroupBox):
         form.addRow("End", self.end_time)
         form.addRow("Transition ramp", self.transition_time)
         form.addRow("Max off-nadir", self.max_off_nadir)
-        root.addLayout(form)
+        root.addWidget(self.advanced_group)
 
         self.diagnostics = QLabel("Nominal: — | Desired: — | Achieved: — | Residual: —")
         self.diagnostics.setWordWrap(True)
@@ -121,6 +123,7 @@ class FMCPanel(QGroupBox):
         self.slowdown_radio.setChecked(True)
         self.slowdown_slider.setValue(70)
         self._mode_changed()
+        self.set_advanced_mode(False)
 
     @staticmethod
     def _spin(low, high, value, suffix):
@@ -258,3 +261,6 @@ class FMCPanel(QGroupBox):
     def _apply_recommendation(self):
         if self._s_max is not None:
             self.slowdown_spin.setValue(self._s_max)
+
+    def set_advanced_mode(self, advanced: bool) -> None:
+        self.advanced_group.setVisible(advanced)

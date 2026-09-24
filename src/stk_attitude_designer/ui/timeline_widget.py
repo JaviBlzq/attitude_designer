@@ -53,6 +53,13 @@ class TimelineWidget(QWidget):
             or abs(previous_duration - self.duration_s) > 1e-12
         ):
             self.fit()
+        # Keep semantic hit targets available while this workflow page is
+        # hidden; the next paint replaces these placeholders with screen-space
+        # rectangles.  This also supports keyboard/list selection before the
+        # Timeline page is first visited.
+        self._hit_rects = [
+            (QRectF(), maneuver.id) for maneuver in project.maneuvers if maneuver.enabled
+        ]
         self.update()
 
     def set_time(self, time_s: float) -> None:

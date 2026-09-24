@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import typing
-
 import logging
 import os
 import traceback
+import typing
 from copy import deepcopy
 from pathlib import Path
 
@@ -14,30 +13,15 @@ import numpy as np
 from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
     QFileDialog,
-    QHBoxLayout,
     QInputDialog,
     QLabel,
     QMainWindow,
-    QMenu,
     QMessageBox,
-    QPushButton,
-    QProgressBar,
-    QScrollArea,
-    QSizePolicy,
-    QSlider,
-    QSplitter,
-    QTabBar,
-    QTabWidget,
     QToolBar,
-    QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
-from ..adcs.config import AnalysisFidelity
 from ..adcs.monte_carlo import run_monte_carlo
 from ..adcs.optimization import optimize_project
 from ..adcs.optimizer import maximum_feasible_slowdown
@@ -63,26 +47,14 @@ from ..stk import (
     write_attitude_file,
     write_mission_attitude_file,
 )
-from ..viewer import AttitudeViewer, PlaybackController
-from .adcs_panel import AdcsPanel
+from ..viewer import PlaybackController
 from .export_dialog import PreExportDialog
 from .form_edits import merge_form_edits
-from .fmc_panel import FMCPanel
-from .limits_panel import LimitsPanel
-from .maneuver_editor import ManeuverEditor
-from .maneuver_list import ManeuverList
-from .metrics_panel import MetricsPanel
-from .mission_panel import MissionPanel
 from .mission_presentation import MissionPresentationModel
-from .map_2d_widget import GroundTrackMapWidget
-from .orbit_panel import OrbitPanel
-from .parameter_help import bind_parameter_help, install_parameter_help
-from .plot_panel import PlotPanel
-from .project_summary import ProjectSummaryWidget
-from .sensor_panel import SensorPanel
+from .parameter_help import install_parameter_help
 from .solution_state import SolutionState
 from .theme import APP_STYLESHEET
-from .timeline_widget import TimelineWidget
+from .workflow_shell import apply_responsive_state, build_workflow_ui
 
 logger = logging.getLogger(__name__)
 
@@ -194,330 +166,7 @@ class MainWindow(QMainWindow):
         self.schedule_regeneration()
 
     def _build_ui(self):
-        # 1. Left panels
-        self.timeline_widget = TimelineWidget()
-        self.timeline_widget.time_seek_requested.connect(self.playback.set_time)
-
-        self.mission = MissionPanel()
-        self.limits = LimitsPanel()
-        self.maneuver_list = ManeuverList()
-        self.editor = ManeuverEditor()
-        self.metrics_panel = MetricsPanel()
-        self.adcs_panel = AdcsPanel()
-        self.orbit_panel = OrbitPanel()
-        self.sensor_panel = SensorPanel()
-        self.fmc_panel = FMCPanel()
-        self.mission_geometry_enabled = QCheckBox("Enable v4 Mission Geometry")
-
-        # Connect list selection to editor and metrics
-        def _on_selection(m):
-            self.editor.set_maneuver(m)
-            self.metrics_panel.set_maneuver(m)
-            self.timeline_widget.select_segment(m.id if m is not None else "")
-
-        self.maneuver_list.selection_changed.connect(_on_selection)
-        self.timeline_widget.segment_selected.connect(self.maneuver_list.select_by_id)
-
-        for panel in (self.mission, self.maneuver_list, self.limits):
-            panel.changed.connect(self._ui_changed)
-        self.adcs_panel.changed.connect(self._ui_changed)
-        self.mission_geometry_enabled.toggled.connect(self._ui_changed)
-        self.orbit_panel.changed.connect(self._ui_changed)
-        self.sensor_panel.changed.connect(self._ui_changed)
-        self.fmc_panel.changed.connect(self._ui_changed)
-        self.fmc_panel.s_max_requested.connect(self.run_s_max)
-        self.adcs_panel.monte_carlo_requested.connect(self.run_monte_carlo)
-        self.adcs_panel.monte_carlo_cancel_requested.connect(
-            lambda: self._cancel_study("monte_carlo")
-        )
-        self.adcs_panel.optimization_requested.connect(self.run_optimization)
-        self.adcs_panel.optimization_cancel_requested.connect(
-            lambda: self._cancel_study("optimization")
-        )
-        self.adcs_panel.apply_optimization_requested.connect(self.apply_optimization)
-
-        def _on_editor_changed():
-            self.metrics_panel.set_maneuver(self.editor.maneuver)
-            if self.editor.maneuver is not None:
-                self.maneuver_list.refresh_by_id(self.editor.maneuver.id)
-            self.timeline_widget.set_project(self.project)
-            self._ui_changed()
-
-        self.editor.changed.connect(_on_editor_changed)
-
-        # Tab 1: Timeline & Maneuvers
-        tab_maneuvers = QWidget()
-        tab_m_layout = QVBoxLayout(tab_maneuvers)
-        tab_m_layout.setContentsMargins(4, 4, 4, 4)
-        tab_m_layout.setSpacing(6)
-
-        timeline_header = QHBoxLayout()
-        self.program_mode_label = QLabel("Sequential Attitude Program")
-        self.program_mode_label.setStyleSheet("font-weight:700; color:#38bdf8;")
-        timeline_header.addWidget(self.program_mode_label)
-        timeline_header.addStretch()
-        self.timeline_zoom_out = QPushButton("−")
-        self.timeline_zoom_out.setToolTip("Zoom out on the maneuver timeline")
-        self.timeline_zoom_in = QPushButton("+")
-        self.timeline_zoom_in.setToolTip("Zoom in around the playback cursor")
-        self.timeline_fit = QPushButton("Fit")
-        self.timeline_fit.setToolTip("Fit the complete scenario in the timeline")
-        self.timeline_zoom_out.clicked.connect(self.timeline_widget.zoom_out)
-        self.timeline_zoom_in.clicked.connect(self.timeline_widget.zoom_in)
-        self.timeline_fit.clicked.connect(self.timeline_widget.fit)
-        for button in (self.timeline_zoom_out, self.timeline_zoom_in, self.timeline_fit):
-            button.setMaximumWidth(46)
-            timeline_header.addWidget(button)
-        self.timeline_strip = QWidget()
-        timeline_strip_layout = QVBoxLayout(self.timeline_strip)
-        timeline_strip_layout.setContentsMargins(6, 2, 6, 2)
-        timeline_strip_layout.setSpacing(2)
-        timeline_strip_layout.addLayout(timeline_header)
-        timeline_strip_layout.addWidget(self.timeline_widget)
-
-        maneuver_split = QSplitter(Qt.Orientation.Vertical)
-        maneuver_split.addWidget(self.maneuver_list)
-        maneuver_split.addWidget(self.editor)
-        maneuver_split.addWidget(self.metrics_panel)
-        maneuver_split.setSizes([180, 360, 200])
-        for widget in (self.maneuver_list, self.editor, self.metrics_panel):
-            widget.setMinimumHeight(0)
-            widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
-        tab_m_layout.addWidget(maneuver_split, stretch=1)
-
-        left_tabs = QTabWidget()
-        left_tabs.addTab(tab_maneuvers, "Attitude Program")
-        geometry_contents = QWidget()
-        geometry_layout = QVBoxLayout(geometry_contents)
-        geometry_layout.addWidget(self.mission)
-        geometry_layout.addWidget(self.mission_geometry_enabled)
-        geometry_layout.addWidget(self.orbit_panel)
-        geometry_layout.addWidget(self.sensor_panel)
-        geometry_layout.addWidget(self.fmc_panel)
-        geometry_layout.addStretch()
-        geometry_scroll = QScrollArea()
-        geometry_scroll.setWidgetResizable(True)
-        geometry_scroll.setWidget(geometry_contents)
-        left_tabs.addTab(geometry_scroll, "Mission Geometry")
-
-        spacecraft_contents = QWidget()
-        spacecraft_layout = QVBoxLayout(spacecraft_contents)
-        spacecraft_layout.addWidget(self.limits)
-        open_adcs = QPushButton("Open Spacecraft / ADCS workspace")
-        open_adcs.clicked.connect(lambda: analysis_tabs.setCurrentIndex(1))
-        spacecraft_layout.addWidget(open_adcs)
-        spacecraft_layout.addStretch()
-        spacecraft_scroll = QScrollArea()
-        spacecraft_scroll.setWidgetResizable(True)
-        spacecraft_scroll.setWidget(spacecraft_contents)
-        left_tabs.addTab(spacecraft_scroll, "Spacecraft & ADCS")
-
-        studies = QWidget()
-        studies_layout = QVBoxLayout(studies)
-        studies_layout.addWidget(QLabel("Mission studies run from the ADCS workspace."))
-        for label, page in (("Open Optimization", 3), ("Open Monte Carlo", 4)):
-            button = QPushButton(label)
-            button.clicked.connect(
-                lambda checked=False, index=page: (
-                    analysis_tabs.setCurrentIndex(1),
-                    self.adcs_panel.tabs.setCurrentIndex(index),
-                )
-            )
-            studies_layout.addWidget(button)
-        studies_layout.addStretch()
-        left_tabs.addTab(studies, "Mission Studies")
-
-        # 2. Center: Project Summary Bar + Attitude and ADCS workspaces
-        self.plots = PlotPanel()
-        self.map_view = GroundTrackMapWidget()
-        analysis_tabs = QTabWidget()
-        analysis_tabs.addTab(self.plots, "ATTITUDE")
-        analysis_tabs.addTab(self.adcs_panel, "ADCS / PAYLOAD / POWER")
-        analysis_tabs.addTab(self.map_view, "2D GROUND VIEW")
-
-        self.project_summary = ProjectSummaryWidget(self)
-
-        center_widget = QWidget()
-        center_layout = QVBoxLayout(center_widget)
-        center_layout.setContentsMargins(0, 0, 0, 0)
-        center_layout.setSpacing(4)
-        center_layout.addWidget(self.project_summary)
-        self.result_state_banner = QLabel("No calculated result")
-        self.result_state_banner.setWordWrap(True)
-        self.result_state_banner.setObjectName("resultStateBanner")
-        center_layout.addWidget(self.result_state_banner)
-        center_layout.addWidget(analysis_tabs, stretch=1)
-
-        # 3. Right: Auxiliary 3D Viewer
-        self.viewer = AttitudeViewer()
-        bind_parameter_help(self.viewer.spin_scale, "VI20")
-
-        # 4. Main 3-Pane Splitter
-        main_split = QSplitter(Qt.Orientation.Horizontal)
-        main_split.addWidget(left_tabs)
-        main_split.addWidget(center_widget)
-        main_split.addWidget(self.viewer)
-        main_split.setSizes([460, 640, 420])
-        main_split.setCollapsible(0, False)
-        main_split.setCollapsible(1, False)
-        main_split.setCollapsible(2, True)
-        for widget, minimum in ((left_tabs, 260), (center_widget, 420), (self.viewer, 190)):
-            widget.setMinimumWidth(minimum)
-            widget.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-
-        # 5. Playback Controls Bar
-        self.start_btn = QPushButton("⏮")
-        self.start_btn.setToolTip("Jump to start (Home)")
-        self.start_btn.setFixedWidth(32)
-
-        self.step_back_btn = QPushButton("◀")
-        self.step_back_btn.setToolTip("Step backward 1s")
-        self.step_back_btn.setFixedWidth(30)
-
-        self.play_btn = QPushButton("▶ Play")
-        self.play_btn.setToolTip("Play attitude simulation (Space)")
-        self.play_btn.setFixedWidth(70)
-
-        self.pause_btn = QPushButton("⏸ Pause")
-        self.pause_btn.setToolTip("Pause playback (Space)")
-        self.pause_btn.setFixedWidth(70)
-
-        self.step_fwd_btn = QPushButton("▶")
-        self.step_fwd_btn.setToolTip("Step forward 1s")
-        self.step_fwd_btn.setFixedWidth(30)
-
-        self.stop_btn = QPushButton("⏹ Stop")
-        self.stop_btn.setToolTip("Stop and reset to 0s")
-        self.stop_btn.setFixedWidth(65)
-
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setRange(0, 10000)
-        self.slider.setToolTip("Scrub attitude playback time")
-
-        self.time_label = QLabel("t = 0.00 s / 120.00 s")
-        self.time_label.setStyleSheet(
-            "font-family: monospace; font-size: 11px; font-weight: bold; min-width: 135px;"
-        )
-
-        self.mission_telemetry = QLabel("UTC: — | Lat: — | Lon: — | Alt: —")
-        self.mission_telemetry.setStyleSheet("font-family: monospace; font-size: 10px;")
-
-        self.speed = QComboBox()
-        self.speed.addItems(["0.25x", "0.5x", "1x", "2x", "4x", "10x", "100x"])
-        self.speed.setCurrentText("1x")
-        self.speed.setToolTip("Playback playback rate multiplier")
-        self.speed.setFixedWidth(65)
-
-        self.loop = QCheckBox("Loop")
-        self.loop.setToolTip("Loop playback when reaching end of timeline")
-
-        self.status_button = QPushButton("Calculating…")
-        self.status_button.setObjectName("statusBadge")
-        self.status_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.status_button.setStyleSheet(
-            "QPushButton#statusBadge { background-color: #334155; color: #94a3b8; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #475569; }"
-        )
-
-        self.export_button = QPushButton("Export STK .a…")
-        self.export_button.setObjectName("exportSTK")
-        self.export_button.setStyleSheet(
-            "QPushButton#exportSTK { background-color: #2563eb; color: #ffffff; font-weight: bold; font-size: 11px; padding: 4px 14px; border-radius: 4px; border: 1px solid #3b82f6; }"
-            "QPushButton#exportSTK:hover { background-color: #1d4ed8; }"
-            "QPushButton#exportSTK:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }"
-        )
-        self.calculation_spinner = QProgressBar()
-        self.calculation_spinner.setRange(0, 0)
-        self.calculation_spinner.setMaximumWidth(54)
-        self.calculation_spinner.setTextVisible(False)
-        self.calculation_spinner.setVisible(False)
-
-        controls = QHBoxLayout()
-        controls.setContentsMargins(6, 4, 6, 4)
-        controls.setSpacing(6)
-        for w in (
-            self.start_btn,
-            self.step_back_btn,
-            self.play_btn,
-            self.pause_btn,
-            self.step_fwd_btn,
-            self.stop_btn,
-            self.slider,
-            self.time_label,
-            self.mission_telemetry,
-            self.speed,
-            self.loop,
-            self.calculation_spinner,
-            self.status_button,
-            self.export_button,
-        ):
-            controls.addWidget(w)
-
-        self.start_btn.clicked.connect(lambda: self.playback.set_time(0))
-        self.step_back_btn.clicked.connect(
-            lambda: self.playback.set_time(max(0.0, self.playback.time_s - 1.0))
-        )
-        self.play_btn.clicked.connect(self.playback.play)
-        self.pause_btn.clicked.connect(self.playback.pause)
-        self.step_fwd_btn.clicked.connect(
-            lambda: self.playback.set_time(
-                min(self.playback.duration_s, self.playback.time_s + 1.0)
-            )
-        )
-        self.stop_btn.clicked.connect(self.playback.stop)
-        self.slider.valueChanged.connect(
-            lambda v: self.playback.set_time(self.playback.duration_s * v / 10000)
-        )
-        self.speed.currentTextChanged.connect(
-            lambda x: setattr(self.playback, "speed", float(x[:-1]))
-        )
-        self.loop.toggled.connect(lambda x: setattr(self.playback, "loop", x))
-        self.status_button.clicked.connect(self._show_status)
-        self.export_button.clicked.connect(self.export_stk)
-
-        root = QWidget()
-        layout = QVBoxLayout(root)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
-        layout.addWidget(main_split, stretch=1)
-        # The program is a first-class engineering result.  A full-width strip
-        # keeps temporal relationships readable while the inspector stays in
-        # the left pane.
-        layout.addWidget(self.timeline_strip)
-        layout.addLayout(controls)
-        self.setCentralWidget(root)
-
-        self.main_split = main_split
-        self.analysis_tabs = analysis_tabs
-        self.left_tabs = left_tabs
-        self.maneuver_split = maneuver_split
-
-        self.mode_tabs = QTabBar()
-        self.mode_tabs.setObjectName("analysisModeTabs")
-        self.mode_tabs.addTab("Basic Analysis · Análisis Básico")
-        self.mode_tabs.addTab("Advanced Analysis · Análisis Avanzado")
-        self.mode_tabs.setExpanding(True)
-        self.mode_tabs.setAccessibleName("Analysis workspace")
-        self.mode_tabs.currentChanged.connect(self._set_analysis_mode)
-        mode_bar = QWidget()
-        mode_layout = QHBoxLayout(mode_bar)
-        mode_layout.setContentsMargins(0, 0, 0, 0)
-        mode_layout.addWidget(self.mode_tabs, 1)
-        mode_layout.addWidget(QLabel("Calculation scope:"))
-        self.basic_fidelity = QComboBox()
-        self.basic_fidelity.addItems([mode.value for mode in AnalysisFidelity])
-        self.basic_fidelity.setToolTip(
-            "Kinematics computes attitude derivatives; Preliminary ADCS also evaluates loads, wheels, payload and power."
-        )
-        self.basic_fidelity.currentTextChanged.connect(self._basic_fidelity_changed)
-        self.adcs_panel.fidelity.currentTextChanged.connect(self._advanced_fidelity_changed)
-        mode_layout.addWidget(self.basic_fidelity)
-        self.viewer_toggle = QPushButton("3D Viewer")
-        self.viewer_toggle.setCheckable(True)
-        self.viewer_toggle.setChecked(True)
-        self.viewer_toggle.setToolTip("Show or collapse the auxiliary 3D attitude viewer")
-        self.viewer_toggle.toggled.connect(self.viewer.setVisible)
-        mode_layout.addWidget(self.viewer_toggle)
-        layout.insertWidget(0, mode_bar)
+        build_workflow_ui(self)
 
     def _build_toolbar(self):
         tb = QToolBar("Main Operations", self)
@@ -529,40 +178,20 @@ class MainWindow(QMainWindow):
         tb.addAction("Open…", self.open_project)
         tb.addAction("Save", self.save)
         tb.addSeparator()
-
-        presets_btn = QToolButton(self)
-        presets_btn.setText("Load Preset ▾")
-        presets_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        presets_menu = QMenu(presets_btn)
-        for preset_name in PRESETS:
-            act = presets_menu.addAction(preset_name)
-            act.triggered.connect(lambda checked=False, name=preset_name: self.load_preset(name))
-        presets_btn.setMenu(presets_menu)
-        tb.addWidget(presets_btn)
-
-        tb.addAction("Load Example", self.load_example)
+        calculate = tb.addAction("Calculate", self.schedule_regeneration)
+        calculate.setShortcut(QKeySequence("F5"))
         tb.addSeparator()
-
-        tb.addAction("↻ Recalculate", self.schedule_regeneration)
-        tb.addSeparator()
-
-        self.toolbar_export_stk_action = tb.addAction("STK .a Export…", self.export_stk)
-        self.toolbar_export_csv_action = tb.addAction("CSV Export…", self.export_csv)
-        tb.addSeparator()
-
-        # Spacer to push quick info to right
+        self.toolbar_export_stk_action = tb.addAction(
+            "Export", lambda: self.navigation.set_current_page("export")
+        )
+        self.toolbar_export_csv_action = self.toolbar_export_stk_action
         spacer = QWidget()
         spacer.setSizePolicy(
             spacer.sizePolicy().horizontalPolicy().Expanding,
             spacer.sizePolicy().verticalPolicy().Preferred,
         )
         tb.addWidget(spacer)
-
-        tb_status = QLabel(" STK .a export · local checks ")
-        tb_status.setStyleSheet(
-            "color: #10b981; font-weight: bold; font-size: 11px; background-color: #064e3b; padding: 2px 8px; border-radius: 3px;"
-        )
-        tb.addWidget(tb_status)
+        tb.addWidget(QLabel("Local engineering analysis"))
 
     def _goto_workflow_step(self, step: int) -> None:
         if step == 1:
@@ -604,30 +233,18 @@ class MainWindow(QMainWindow):
         self.adcs_panel.advanced.setChecked(advanced)
         self.adcs_panel.advanced.blockSignals(False)
         self.adcs_panel.advanced.setVisible(False)
-        for tab_index in (1, 2, 3):
-            self.left_tabs.setTabVisible(tab_index, advanced)
+        self.mission.set_advanced_mode(advanced)
+        self.sensor_panel.set_advanced_mode(advanced)
+        self.fmc_panel.set_advanced_mode(advanced)
+        self.navigation.set_page_visible("reaction_wheels", advanced)
+        self.navigation.set_page_visible("adcs", advanced)
         self.analysis_tabs.setTabVisible(1, advanced)
-        self.analysis_tabs.setTabVisible(2, True)
         self.editor.set_basic_mode(not advanced)
         self.plots.set_basic_mode(not advanced)
         cols = (10, 11, 12, 13, 14)
         for c in cols:
             self.adcs_panel.wheels.table.setColumnHidden(c, not advanced)
-        for control in (
-            self.step_back_btn,
-            self.step_fwd_btn,
-            self.stop_btn,
-            self.speed,
-            self.loop,
-        ):
-            control.setVisible(advanced)
-        if advanced:
-            self.viewer.setVisible(True)
-            self.main_split.setSizes([360, 760, 320])
-        else:
-            # Plots and the program are primary in Basic; 3D remains available
-            # for playback, but deliberately receives the smallest share.
-            self.main_split.setSizes([330, 760, 250])
+        self.map_view.set_advanced_mode(advanced)
 
     def _action(self, menu, text, slot, shortcut=None, checkable=False):
         action = QAction(text, self)
@@ -667,6 +284,9 @@ class MainWindow(QMainWindow):
         self._action(file, "E&xit", self.close)
 
         view = self.menuBar().addMenu("&View")
+        self._action(view, "Basic Mode", lambda: self._toggle_mode(False), "Ctrl+1")
+        self._action(view, "Advanced Mode", lambda: self._toggle_mode(True), "Ctrl+2")
+        view.addSeparator()
         self._action(view, "Reset Layout", self.reset_layout)
         view.addSeparator()
         self._action(view, "Load 3D Spacecraft Model…", self.load_model)
@@ -678,6 +298,22 @@ class MainWindow(QMainWindow):
         self._action(view, "Toggle Boresight", self.viewer.toggle_boresight)
         self._action(view, "Toggle Reaction Wheel Axes", self.viewer.toggle_wheel_axes)
         self._action(view, "Toggle Ground Grid", self.viewer.toggle_grid)
+
+        analysis = self.menuBar().addMenu("&Analysis")
+        self._action(analysis, "Calculate / Recalculate", self.schedule_regeneration, "Ctrl+R")
+        analysis.addSeparator()
+        for label, key in (
+            ("Overview", "overview"),
+            ("Plots", "plots"),
+            ("Ground Map", "ground_map"),
+            ("Mission 3D", "mission_3d"),
+            ("ADCS", "adcs"),
+        ):
+            self._action(
+                analysis,
+                label,
+                lambda checked=False, page=key: self.navigation.set_current_page(page),
+            )
 
         help_menu = self.menuBar().addMenu("&Help")
         self._action(help_menu, "Attitude &Kinematics Conventions", self.show_conventions)
@@ -911,6 +547,7 @@ class MainWindow(QMainWindow):
         )
         self.sensor_panel.set_presentation(presentation)
         self.fmc_panel.set_presentation(presentation)
+        self.analysis_overview.set_solution(self.project, self.mission_solution)
         self.project_summary.update_project(
             self.project, self.solution, self.adcs_solution, self.mission_solution
         )
@@ -924,13 +561,13 @@ class MainWindow(QMainWindow):
             warnings += len(self.adcs_solution.warnings)
 
         if errors:
-            text = f"✕ {errors} Violation(s), {warnings} Warning(s)"
+            text = f"CURRENT | ✕ {errors} Violation(s), {warnings} Warning(s)"
             style = "QPushButton#statusBadge { background-color: #450a0a; color: #fca5a5; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #ef4444; }"
         elif warnings:
-            text = f"⚠ {warnings} Warning(s)"
+            text = f"CURRENT | ⚠ {warnings} Warning(s)"
             style = "QPushButton#statusBadge { background-color: #451a03; color: #fde68a; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #f59e0b; }"
         else:
-            text = "✓ ALL CONSTRAINTS VALID"
+            text = "CURRENT | ✓ ALL CONSTRAINTS VALID"
             style = "QPushButton#statusBadge { background-color: #064e3b; color: #6ee7b7; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #10b981; }"
 
         self.status_button.setText(text)
@@ -981,9 +618,12 @@ class MainWindow(QMainWindow):
             if stale or state == SolutionState.ERROR
             else "background:#1e293b; color:#cbd5e1; padding:5px 9px; border:1px solid #475569;"
         )
-        self.plots.setEnabled(not outdated)
-        self.viewer.setEnabled(not outdated)
-        self.map_view.setEnabled(not outdated)
+        # View-only interactions remain available for stale results and never
+        # trigger a solve.  The banner/status badge communicates validity.
+        have_previous = self.solution is not None
+        self.plots.setEnabled(have_previous)
+        self.viewer.setEnabled(have_previous)
+        self.map_view.setEnabled(True)
         self.adcs_panel.set_results_stale(outdated)
         if state in (SolutionState.NO_SOLUTION, SolutionState.ERROR):
             self.timeline_widget.set_solution(None)
@@ -991,6 +631,7 @@ class MainWindow(QMainWindow):
             self.metrics_panel.set_solution(None)
             self.sensor_panel.set_presentation(None)
             self.fmc_panel.set_presentation(None)
+            self.analysis_overview.set_solution(self.project, None)
             self.project_summary.update_project(self.project, None, None, None)
         self._update_export_actions(False)
 
@@ -1041,6 +682,12 @@ class MainWindow(QMainWindow):
                 action.setEnabled(adcs_current)
         if hasattr(self, "export_button"):
             self.export_button.setEnabled(current)
+        if hasattr(self, "export_csv_button"):
+            self.export_csv_button.setEnabled(current)
+        for name in ("export_adcs_button", "export_summary_button"):
+            button = getattr(self, name, None)
+            if button is not None:
+                button.setEnabled(adcs_current)
         if hasattr(self, "send_stk_action"):
             self.send_stk_action.setEnabled(current and stk_api_available())
 
@@ -1049,17 +696,17 @@ class MainWindow(QMainWindow):
             self.slider.blockSignals(True)
             self.slider.setValue(round(10000 * value / max(self.playback.duration_s, 1e-12)))
             self.slider.blockSignals(False)
-        self.time_label.setText(f"t = {value:.2f} s / {self.playback.duration_s:.2f} s")
+        self.time_label.setText(f"MET {value:.2f} s / {self.playback.duration_s:.2f} s")
         if self.mission_solution is not None and self.mission_solution.orbit is not None:
             orbit = self.mission_solution.orbit
             index = int(np.clip(np.searchsorted(orbit.time_s, value), 0, len(orbit.time_s) - 1))
             stamp = orbit.datetime_utc[index].strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
             self.mission_telemetry.setText(
-                f"UTC: {stamp} | Lat: {orbit.lat_deg[index]:+.2f}° | "
+                f"UTC {stamp} | Lat {orbit.lat_deg[index]:+.2f}° | "
                 f"Lon: {orbit.lon_deg[index]:+.2f}° | Alt: {orbit.alt_m[index] / 1000.0:.1f} km"
             )
         else:
-            self.mission_telemetry.setText("UTC: — | Lat: — | Lon: — | Alt: —")
+            self.mission_telemetry.setText(f"MET {value:.2f} s | UTC —")
         self.viewer.set_time(value)
         self.map_view.set_time(value)
         self.plots.set_time(value)
@@ -1181,6 +828,8 @@ class MainWindow(QMainWindow):
         self._solution_revision = None
         self.plots.clear_solution()
         self.map_view.set_solution(None)
+        self.viewer.set_solution(None)
+        self.analysis_overview.set_solution(self.project, None)
         self.sensor_panel.set_presentation(None)
         self.fmc_panel.set_presentation(None)
         self.adcs_panel.set_solution(None)
@@ -1525,8 +1174,13 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Send to STK failed", str(exc))
 
     def reset_layout(self):
-        self.main_split.setSizes([460, 640, 420])
-        self.maneuver_split.setSizes([180, 360, 200])
+        self.main_split.setSizes([190, 1330])
+        self.maneuver_split.setSizes([160, 330, 180])
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "navigation"):
+            apply_responsive_state(self, event.size().width())
 
     def load_model(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -1630,9 +1284,16 @@ class MainWindow(QMainWindow):
             )
 
     def _restore_settings(self):
-        geometry = QSettings("OpenAI", "STK Attitude Designer").value("geometry")
+        settings = QSettings("OpenAI", "STK Attitude Designer")
+        geometry = settings.value("geometry")
         if geometry:
             self.restoreGeometry(geometry)
+        main_split = settings.value("workflow/main_split")
+        if main_split:
+            self.main_split.restoreState(main_split)
+        maneuver_split = settings.value("workflow/maneuver_split")
+        if maneuver_split:
+            self.maneuver_split.restoreState(maneuver_split)
 
     def closeEvent(self, event):
         # Offscreen test teardown must remain non-interactive; the real desktop
@@ -1643,7 +1304,10 @@ class MainWindow(QMainWindow):
         ):
             event.ignore()
             return
-        QSettings("OpenAI", "STK Attitude Designer").setValue("geometry", self.saveGeometry())
+        settings = QSettings("OpenAI", "STK Attitude Designer")
+        settings.setValue("geometry", self.saveGeometry())
+        settings.setValue("workflow/main_split", self.main_split.saveState())
+        settings.setValue("workflow/maneuver_split", self.maneuver_split.saveState())
         self.debounce.stop()
         self._request_id += 1
         for study in self._study_ids:
