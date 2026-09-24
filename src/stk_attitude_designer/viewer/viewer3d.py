@@ -6,7 +6,9 @@ import os
 import typing
 
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
@@ -83,6 +85,7 @@ class AttitudeViewer(QWidget):
         self.frustum_points = self.frustum_polydata = None
         self.footprint_points = self.footprint_polydata = None
         self.camera_mode = "earth_overview"
+        self.render_error = ""
 
         # Bar 1: Camera Presets
         cam_bar = QHBoxLayout()
@@ -100,6 +103,31 @@ class AttitudeViewer(QWidget):
         self.btn_payload = QPushButton("Payload View")
         self.btn_reset = QPushButton("Spacecraft Close-up")
 
+        self.camera_combo = QComboBox()
+        self.camera_combo.setObjectName("missionCameraPreset")
+        self.camera_combo.addItems(
+            (
+                "Earth Overview",
+                "Follow Satellite",
+                "Orbit Plane",
+                "Nadir",
+                "Payload View",
+                "Spacecraft Close-up",
+            )
+        )
+        camera_keys = (
+            "earth_overview",
+            "follow_satellite",
+            "orbit_plane",
+            "nadir",
+            "payload",
+            "spacecraft_closeup",
+        )
+        self.camera_combo.currentIndexChanged.connect(
+            lambda index: self.set_camera_preset(camera_keys[index])
+        )
+        cam_bar.addWidget(self.camera_combo)
+
         for btn in (
             self.btn_iso,
             self.btn_follow,
@@ -109,7 +137,7 @@ class AttitudeViewer(QWidget):
             self.btn_reset,
         ):
             btn.setStyleSheet("padding: 2px 6px; font-size: 10px;")
-            cam_bar.addWidget(btn)
+            btn.setVisible(False)
 
         self.btn_iso.clicked.connect(lambda: self.set_camera_preset("earth_overview"))
         self.btn_follow.clicked.connect(lambda: self.set_camera_preset("follow_satellite"))
@@ -219,7 +247,13 @@ class AttitudeViewer(QWidget):
         )
 
         if os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen":
-            layout.addWidget(QLabel("3D rendering disabled by the offscreen Qt platform."), 1)
+            self.render_error = "Offscreen Qt platform does not provide a native OpenGL context."
+            self.diagnostic_panel = QLabel(
+                "3D Mission View unavailable.\nOpenGL/VTK initialization was skipped in offscreen mode."
+            )
+            self.diagnostic_panel.setObjectName("mission3dDiagnostic")
+            self.diagnostic_panel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(self.diagnostic_panel, 1)
             layout.addWidget(self.overlay)
             return
 
@@ -244,7 +278,13 @@ class AttitudeViewer(QWidget):
             self._plotter.camera_position = "iso"
             self._plotter.reset_camera()
         except Exception as exc:  # noqa: BLE001 - graphics backend fallback boundary
-            layout.insertWidget(0, QLabel(f"3D rendering unavailable in this environment\n{exc}"))
+            self.render_error = str(exc)
+            self.diagnostic_panel = QLabel(
+                f"3D Mission View unavailable.\nOpenGL/VTK initialization failed.\n\n{exc}"
+            )
+            self.diagnostic_panel.setObjectName("mission3dDiagnostic")
+            self.diagnostic_panel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(self.diagnostic_panel, 1)
 
     def _rebuild_vector_actors(self) -> None:
         """Construct the static vector meshes; playback changes actor transforms only."""
@@ -377,6 +417,13 @@ class AttitudeViewer(QWidget):
 
     def set_solution(self, solution) -> None:
         """Accept the unified mission result, retaining legacy attitude-only support."""
+        if solution is None:
+            self.mission_solution = None
+            self.solution = None
+            self._slerp = None
+            self._remove_mission_scene()
+            self.overlay.setText("No mission solution. Configure the mission and run Calculate.")
+            return
         if isinstance(solution, MissionSolution):
             self.mission_solution = solution
             self.solution = solution.programmed_attitude

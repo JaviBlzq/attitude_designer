@@ -10,6 +10,7 @@ import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.collections import LineCollection, PolyCollection
 from matplotlib.figure import Figure
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -134,6 +135,14 @@ class GroundTrackMapWidget(QWidget):
         controls.addWidget(self.hover_label)
         root.addLayout(controls)
 
+        self.empty_state = QLabel("No mission solution.\nConfigure the mission and run Calculate.")
+        self.empty_state.setObjectName("groundMapEmptyState")
+        self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_state.setStyleSheet(
+            "background:#131c2a; color:#cbd5e1; border:1px solid #334155; padding:10px;"
+        )
+        root.addWidget(self.empty_state)
+
         self.figure = Figure(facecolor="#0a0d14", tight_layout=True)
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.axes = self.figure.add_subplot(111)
@@ -165,6 +174,7 @@ class GroundTrackMapWidget(QWidget):
         self.trail_mode.currentIndexChanged.connect(self._refresh_trail)
         self.canvas.mpl_connect("motion_notify_event", self._mouse_moved)
         self.global_view()
+        self.set_advanced_mode(False)
 
     def _style_axes(self):
         self.axes.set_facecolor("#0a0d14")
@@ -186,6 +196,9 @@ class GroundTrackMapWidget(QWidget):
         path = self.coastline_path()
         if not path.exists():
             self.coastline_segments = []
+            self.empty_state.setText(
+                f"Ground Map unavailable.\nOffline coastline asset is missing:\n{path}"
+            )
             return
         with np.load(path) as data:
             lons = np.asarray(data["longitude_deg"], dtype=float)
@@ -211,26 +224,33 @@ class GroundTrackMapWidget(QWidget):
         self._trail.clear()
         self._polygon_cache.clear()
         self._trail_start_index = 0
-        if solution is None or solution.orbit is None or solution.mission_geometry is None:
+        if solution is None or solution.orbit is None:
             self.past_collection.set_segments([])
             self.future_collection.set_segments([])
             self.footprint_collection.set_verts([])
             self.satellite_marker.set_data([], [])
             self.boresight_marker.set_data([], [])
+            if self.coastline_segments:
+                self.empty_state.setText(
+                    "No mission solution.\nConfigure the mission and run Calculate."
+                )
+            self.empty_state.setVisible(True)
             self._draw_canvas()
             return
-        self._polygon_cache = [
-            split_polygon_at_antimeridian(item.boundary_lat_lon_deg)
-            for item in solution.mission_geometry.footprints
-        ]
+        if solution.mission_geometry is not None:
+            self._polygon_cache = [
+                split_polygon_at_antimeridian(item.boundary_lat_lon_deg)
+                for item in solution.mission_geometry.footprints
+            ]
+            self.empty_state.setVisible(False)
+        else:
+            self._polygon_cache = [[] for _ in solution.time_s]
+            self.empty_state.setText("Sensor footprint unavailable. Orbit ground track is shown.")
+            self.empty_state.setVisible(True)
         self.set_time(float(solution.time_s[0]))
 
     def set_time(self, time_s: float) -> None:
-        if (
-            self.solution is None
-            or self.solution.orbit is None
-            or self.solution.mission_geometry is None
-        ):
+        if self.solution is None or self.solution.orbit is None:
             return
         orbit = self.solution.orbit
         index = int(np.clip(np.searchsorted(orbit.time_s, time_s), 0, len(orbit.time_s) - 1))
@@ -247,12 +267,22 @@ class GroundTrackMapWidget(QWidget):
             self.course_line.set_data(
                 [lon, lon + 2.0 * np.sign(delta or 1.0)], [lat, lat + np.sign(lat2 - lat) * 1.0]
             )
-        footprint = self.solution.mission_geometry.footprints[index]
-        polygons = self._polygon_cache[index]
-        self.footprint_collection.set_verts(polygons)
-        if footprint.center is not None:
-            self.boresight_marker.set_data([footprint.center.lon_deg], [footprint.center.lat_deg])
+        geometry = self.solution.mission_geometry
+        if geometry is not None:
+            footprint = geometry.footprints[index]
+            polygons = self._polygon_cache[index]
+            self.footprint_collection.set_verts(polygons)
+            if footprint.center is not None:
+                self.boresight_marker.set_data(
+                    [footprint.center.lon_deg], [footprint.center.lat_deg]
+                )
+                self.empty_state.setVisible(False)
+            else:
+                self.boresight_marker.set_data([], [])
+                self.empty_state.setText("Sensor footprint unavailable at current time.")
+                self.empty_state.setVisible(True)
         else:
+            self.footprint_collection.set_verts([])
             self.boresight_marker.set_data([], [])
         if self.show_trail.isChecked():
             self._refresh_trail()
@@ -317,6 +347,10 @@ class GroundTrackMapWidget(QWidget):
         self.axes.set_xlim(max(-180.0, lon - lon_span), min(180.0, lon + lon_span))
         self.axes.set_ylim(max(-90.0, lat - lat_span), min(90.0, lat + lat_span))
         self._draw_canvas()
+
+    def set_advanced_mode(self, advanced: bool) -> None:
+        for widget in (self.clear_trail_button, self.show_trail, self.trail_mode, self.aoi_button):
+            widget.setVisible(advanced)
 
     def _mouse_moved(self, event):
         if event.inaxes is self.axes and event.xdata is not None and event.ydata is not None:

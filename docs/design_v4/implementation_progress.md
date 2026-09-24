@@ -708,3 +708,31 @@ all eight phases, mission UI, propagation, sensor/FMC and ADCS integration exist
   acceptance are complete. Only physical GUI/display/GPU validation and native
   STK 13 import/playback evidence remain blocking. No merge, tag or release was
   made.
+
+## GUI REDESIGN COMPLETE — workflow shell and visualization recovery
+
+- Replaced the competing setup/results tabs and always-on auxiliary 3D pane with
+  a hierarchical PROJECT / SPACECRAFT / OPERATIONS / ANALYSIS / OUTPUT tree and a
+  single focused workspace. Global toolbar actions are New, Open, Save,
+  Calculate and Export.
+- Orbit is directly reachable in Basic mode. TLE/SGP4 now exposes two obvious
+  lines, Validate, file loading and structured parsed metadata; Kepler elements
+  are mutually exclusive with TLE fields.
+- Basic and Advanced use the same widgets and Project object. Advanced disclosure
+  covers mission/STK detail, sensor mounting, FMC timing/constraints, reaction
+  wheels and detailed ADCS. The one boresight editor was moved, not copied.
+- Ground Map now draws orbit data even when a footprint is unavailable and has
+  explicit no-solution, footprint and coastline diagnostics. Coastlines, canonical
+  track, current SSP and footprint were visually confirmed in an offscreen
+  1920x1080 capture. Antimeridian logic is unchanged.
+- Mission 3D is a named full workspace with one compact camera selector and an
+  explicit renderer diagnostic contract. Existing WGS84/orbit/satellite/frustum/
+  footprint actors and efficient dynamic updates remain native PyVista/VTK.
+- The responsive shell uses splitters, scrollable bounded-width forms, an
+  expanding visualization workspace, compact breakpoints and persisted splitter
+  state. Automated sizes cover 1366x768, 1600x900 and 1920x1080.
+- The one PlaybackController still drives plots, timeline, map, 3D and telemetry.
+  View-only actions do not solve. The MissionSolution and state-machine boundary
+  remains intact; no scientific engine or acceptance criterion changed.
+- Detailed findings, architecture, tests and honest native-GPU limitations are in
+  `gui_redesign_report.md`. No merge, release or tag was performed.
