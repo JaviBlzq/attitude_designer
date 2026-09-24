@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from typing import Optional, Tuple
 
 import numpy as np
@@ -15,7 +16,7 @@ from ..domain.orbit import OrbitStateSeries
 from ..domain.sensor import SensorDefinition, SensorGeometryType
 from ..domain.solution import AttitudeSolution
 from .ground_track import ground_motion_from_centers
-from .wgs84 import GroundIntersection, WGS84_A, intersect_ray_wgs84
+from .wgs84 import GroundIntersection, WGS84_A, intersect_ray_wgs84, intersect_rays_wgs84
 
 
 class FootprintStatus(str, Enum):
@@ -115,6 +116,72 @@ def _metrics(sensor: SensorDefinition, vertices: NDArray[np.float64]) -> Tuple[f
     return swath, along, _polygon_area_km2(vertices)
 
 
+def _central_distance_batch(
+    first: NDArray[np.float64], second: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    first_unit = first / np.sqrt(np.sum(first * first, axis=-1))[..., None]
+    second_unit = second / np.sqrt(np.sum(second * second, axis=-1))[..., None]
+    cross_norm = np.sqrt(np.sum(np.cross(first_unit, second_unit) ** 2, axis=-1))
+    angle = np.arctan2(cross_norm, np.sum(first_unit * second_unit, axis=-1))
+    return WGS84_A * angle / 1000.0
+
+
+def _batch_metrics(
+    sensor: SensorDefinition,
+    vertices: NDArray[np.float64],
+    valid_polygon: NDArray[np.bool_],
+) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Compute footprint metrics in batches while preserving boundary order."""
+    count = len(vertices)
+    swath = np.full(count, np.nan)
+    along = np.full(count, np.nan)
+    area = np.full(count, np.nan)
+    indices = np.flatnonzero(valid_polygon)
+    if not len(indices):
+        return swath, along, area
+    selected = vertices[indices]
+    unit = selected / np.sqrt(np.sum(selected * selected, axis=-1))[..., None]
+    if sensor.sensor_type == SensorGeometryType.RECTANGULAR:
+        positive_cross = (selected[:, 0] + selected[:, 1]) / 2.0
+        negative_cross = (selected[:, 2] + selected[:, 3]) / 2.0
+        positive_along = (selected[:, 0] + selected[:, 3]) / 2.0
+        negative_along = (selected[:, 1] + selected[:, 2]) / 2.0
+        swath[indices] = _central_distance_batch(positive_cross, negative_cross)
+        along[indices] = _central_distance_batch(positive_along, negative_along)
+    else:
+        half = selected.shape[1] // 2
+        diameters = _central_distance_batch(selected[:, :half], selected[:, half:])
+        swath[indices] = np.max(diameters, axis=1)
+        along[indices] = swath[indices]
+
+    first = unit[:, 0, None, :]
+    middle = unit[:, 1:-1, :]
+    following = unit[:, 2:, :]
+    numerator = np.abs(np.sum(first * np.cross(middle, following), axis=-1))
+    denominator = (
+        1.0
+        + np.sum(first * middle, axis=-1)
+        + np.sum(middle * following, axis=-1)
+        + np.sum(following * first, axis=-1)
+    )
+    steradians = np.sum(2.0 * np.arctan2(numerator, denominator), axis=1)
+    area[indices] = steradians * (WGS84_A / 1000.0) ** 2
+    return swath, along, area
+
+
+@lru_cache(maxsize=64)
+def _sensor_kernel_inputs(
+    sensor: SensorDefinition,
+) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Cache immutable mounting and local-ray invariants by sensor definition."""
+    boresight, boundary = sensor.generate_sensor_rays()
+    rays = np.vstack((boresight, boundary))
+    mounting = np.asarray(sensor.r_sensor_to_body, dtype=np.float64)
+    mounting.setflags(write=False)
+    rays.setflags(write=False)
+    return mounting, rays
+
+
 def project_footprint(
     time_s: float,
     sat_ecef_m: NDArray[np.float64],
@@ -192,12 +259,12 @@ def body_to_vvlh_from_attitude_solution(
     return Rotation.from_quat(attitude.quaternion_stk).inv().as_matrix()
 
 
-def project_sensor_series(
+def _project_sensor_series_scalar(
     orbit: OrbitStateSeries,
     sensor: SensorDefinition,
     body_to_vvlh: NDArray[np.float64],
 ) -> MissionGeometrySolution:
-    """Project all samples and derive physical Earth-fixed footprint-center motion."""
+    """Reference implementation retained for vector/scalar scientific comparisons."""
     attitudes = np.asarray(body_to_vvlh, dtype=float)
     n = len(orbit.time_s)
     if attitudes.shape != (n, 3, 3):
@@ -240,4 +307,140 @@ def project_sensor_series(
             )
     return MissionGeometrySolution(
         orbit, attitudes, footprints, centers, velocity, speed, along, cross, valid, tuple(events)
+    )
+
+
+def project_sensor_series(
+    orbit: OrbitStateSeries,
+    sensor: SensorDefinition,
+    body_to_vvlh: NDArray[np.float64],
+) -> MissionGeometrySolution:
+    """Project a complete sensor series through batched Sensor-to-ECEF geometry."""
+    attitudes = np.asarray(body_to_vvlh, dtype=float)
+    n = len(orbit.time_s)
+    if attitudes.shape != (n, 3, 3):
+        raise ValueError("Body-to-VVLH attitude must have shape (N, 3, 3)")
+
+    sensor_to_body, sensor_rays = _sensor_kernel_inputs(sensor)
+    r_vvlh_to_ecef = np.swapaxes(orbit.r_ecef_to_vvlh, 1, 2)
+    body_to_ecef = np.matmul(r_vvlh_to_ecef, attitudes)
+    sensor_to_ecef = np.matmul(body_to_ecef, sensor_to_body)
+    origins = orbit.r_ecef_m + np.einsum(
+        "nij,j->ni", body_to_ecef, np.asarray(sensor.mount_offset_m, dtype=float), optimize=True
+    )
+    rays_ecef = np.einsum("nij,rj->nri", sensor_to_ecef, sensor_rays, optimize=True)
+    empty3 = np.empty((0, 3))
+    empty2 = np.empty((0, 2))
+
+    if not sensor.enabled:
+        footprints = tuple(
+            InstantaneousFootprint(
+                orbit.time_s[index],
+                FootprintStatus.DISABLED,
+                origins[index],
+                rays_ecef[index, 0],
+                None,
+                empty3,
+                empty2,
+                0,
+            )
+            for index in range(n)
+        )
+        valid = np.zeros(n, dtype=bool)
+        centers = np.full((n, 3), np.nan)
+        velocity, speed, along, cross = ground_motion_from_centers(
+            orbit.time_s, centers, valid, r_vvlh_to_ecef
+        )
+        return MissionGeometrySolution(
+            orbit, attitudes, footprints, centers, velocity, speed, along, cross, valid
+        )
+
+    hits = intersect_rays_wgs84(
+        origins[:, None, :], rays_ecef, -orbit.r_ecef_m[:, None, :]
+    )
+    center_valid = hits.valid[:, 0]
+    boundary_valid = hits.valid[:, 1:]
+    valid_boundary_count = np.sum(boundary_valid, axis=1)
+    polygon_valid = center_valid & np.all(boundary_valid, axis=1)
+    centers = hits.intercept_ecef[:, 0].copy()
+    swath, along_length, area = _batch_metrics(
+        sensor, hits.intercept_ecef[:, 1:], polygon_valid
+    )
+
+    footprints = []
+    events = []
+    boundary_count = sensor_rays.shape[0] - 1
+    for index in range(n):
+        center = None
+        if center_valid[index]:
+            center = GroundIntersection(
+                hits.intercept_ecef[index, 0],
+                float(hits.lat_deg[index, 0]),
+                float(hits.lon_deg[index, 0]),
+                float(hits.slant_range_km[index, 0]),
+                float(hits.off_nadir_deg[index, 0]),
+                float(hits.incidence_deg[index, 0]),
+                float(hits.elevation_deg[index, 0]),
+            )
+        if not center_valid[index]:
+            status = FootprintStatus.NO_INTERSECTION
+        elif valid_boundary_count[index] != boundary_count:
+            status = FootprintStatus.PARTIAL
+        else:
+            status = FootprintStatus.VALID
+        if status == FootprintStatus.VALID:
+            boundary_ecef = hits.intercept_ecef[index, 1:]
+            boundary_lat_lon = np.column_stack(
+                (hits.lat_deg[index, 1:], hits.lon_deg[index, 1:])
+            )
+        else:
+            boundary_ecef = empty3
+            boundary_lat_lon = empty2
+        footprint = InstantaneousFootprint(
+            float(orbit.time_s[index]),
+            status,
+            origins[index],
+            rays_ecef[index, 0],
+            center,
+            boundary_ecef,
+            boundary_lat_lon,
+            int(valid_boundary_count[index]),
+            float(swath[index]),
+            float(along_length[index]),
+            float(area[index]),
+        )
+        footprints.append(footprint)
+        if status == FootprintStatus.PARTIAL:
+            events.append(
+                GeometryEvent(
+                    footprint.time_s,
+                    "PARTIAL_FOOTPRINT",
+                    "One or more defining sensor rays miss WGS84; no polygon was created",
+                )
+            )
+        elif status == FootprintStatus.NO_INTERSECTION:
+            events.append(
+                GeometryEvent(
+                    footprint.time_s,
+                    "BORESIGHT_OFF_EARTH",
+                    "Sensor boresight does not intersect WGS84",
+                    GeometrySeverity.ERROR,
+                )
+            )
+
+    valid = center_valid
+    velocity, speed, along, cross = ground_motion_from_centers(
+        orbit.time_s, centers, valid, r_vvlh_to_ecef
+    )
+    return MissionGeometrySolution(
+        orbit,
+        attitudes,
+        tuple(footprints),
+        centers,
+        velocity,
+        speed,
+        along,
+        cross,
+        valid,
+        tuple(events),
     )

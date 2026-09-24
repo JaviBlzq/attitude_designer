@@ -7,7 +7,13 @@ from typing import Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from .wgs84 import surface_normal_ecef
+from .wgs84 import WGS84_A, WGS84_B
+
+
+def _normalize_rows(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
+    scale = np.max(np.abs(vectors), axis=1)
+    scaled = vectors / scale[:, None]
+    return scaled / np.sqrt(np.sum(scaled * scaled, axis=1))[:, None]
 
 
 def _differentiate_valid_runs(
@@ -47,16 +53,26 @@ def ground_motion_from_centers(
     along = np.full(len(time), np.nan)
     cross = np.full(len(time), np.nan)
     speed = np.full(len(time), np.nan)
-    for index in np.flatnonzero(mask & np.all(np.isfinite(velocity), axis=1)):
-        normal = surface_normal_ecef(centers[index])
-        tangent_velocity = velocity[index] - np.dot(velocity[index], normal) * normal
-        velocity[index] = tangent_velocity
+    indices = np.flatnonzero(mask & np.all(np.isfinite(velocity), axis=1))
+    if len(indices):
+        normal_seed = centers[indices] / np.array([WGS84_A**2, WGS84_A**2, WGS84_B**2])
+        normals = _normalize_rows(normal_seed)
+        selected_velocity = velocity[indices]
+        tangent_velocity = selected_velocity - (
+            np.sum(selected_velocity * normals, axis=1)[:, None] * normals
+        )
+        velocity[indices] = tangent_velocity
+
         bases = []
-        for axis in (r_vvlh_to_ecef[index, :, 0], r_vvlh_to_ecef[index, :, 1]):
-            tangent = axis - np.dot(axis, normal) * normal
-            norm = np.linalg.norm(tangent)
-            bases.append(tangent / norm if norm > 1e-12 else np.full(3, np.nan))
-        along[index] = np.dot(tangent_velocity, bases[0])
-        cross[index] = np.dot(tangent_velocity, bases[1])
-        speed[index] = np.linalg.norm(tangent_velocity)
+        for column in (0, 1):
+            axes = r_vvlh_to_ecef[indices, :, column]
+            tangent = axes - np.sum(axes * normals, axis=1)[:, None] * normals
+            norms = np.sqrt(np.sum(tangent * tangent, axis=1))
+            normalized = np.full_like(tangent, np.nan)
+            usable = norms > 1e-12
+            normalized[usable] = tangent[usable] / norms[usable, None]
+            bases.append(normalized)
+        along[indices] = np.sum(tangent_velocity * bases[0], axis=1)
+        cross[indices] = np.sum(tangent_velocity * bases[1], axis=1)
+        speed[indices] = np.sqrt(np.sum(tangent_velocity * tangent_velocity, axis=1))
     return velocity, speed, along, cross
