@@ -68,6 +68,6 @@ def test_changed_custom_csv_load_marks_gui_stale(qtbot, tmp_path, monkeypatch):
     window = MainWindow()
     qtbot.addWidget(window)
     window._load_path(path)
-    assert window.solution_state == SolutionState.STALE
+    assert window.solution_state == SolutionState.NO_SOLUTION
     assert not window.export_button.isEnabled()
     assert "External CSV" in window.status_button.toolTip()

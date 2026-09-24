@@ -43,6 +43,7 @@ def test_main_window_publishes_one_mission_solution_to_all_views(qtbot):
     window = MainWindow(project_with_geometry())
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     mission = window.mission_solution
     assert mission is not None
@@ -57,6 +58,7 @@ def test_shared_cursor_updates_map_viewer_plot_and_timeline_without_solve(qtbot)
     window = MainWindow(project_with_geometry())
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     request_id = window._request_id
     window.playback.set_time(4.0)
@@ -73,11 +75,14 @@ def test_mission_edit_marks_stale_and_republishes_current_revision(qtbot):
     window = MainWindow(project_with_geometry())
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     previous = window.mission_solution
     window.orbit_panel.semi_major_axis.setValue(window.orbit_panel.semi_major_axis.value() + 1.0)
-    assert window.solution_state == SolutionState.CALCULATING
+    assert window.solution_state == SolutionState.STALE
     assert not window.export_button.isEnabled()
+    assert window.mission_solution is previous
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     assert window.mission_solution is not previous
     assert window.mission_solution.belongs_to(
@@ -89,6 +94,7 @@ def test_mode_switch_and_camera_operations_are_non_physical(qtbot):
     window = MainWindow(project_with_geometry())
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     request_id = window._request_id
     window.mode_tabs.setCurrentIndex(1)

@@ -163,7 +163,10 @@ class MainWindow(QMainWindow):
         self._build_toolbar()
         self.load_into_ui()
         self._restore_settings()
-        self.schedule_regeneration()
+        self._set_solution_state(
+            SolutionState.NO_SOLUTION,
+            "NO SOLUTION — configure the mission, then press Calculate.",
+        )
 
     def _build_ui(self):
         build_workflow_ui(self)
@@ -178,8 +181,8 @@ class MainWindow(QMainWindow):
         tb.addAction("Open…", self.open_project)
         tb.addAction("Save", self.save)
         tb.addSeparator()
-        calculate = tb.addAction("Calculate", self.schedule_regeneration)
-        calculate.setShortcut(QKeySequence("F5"))
+        self.calculate_action = tb.addAction("Calculate", self.schedule_regeneration)
+        self.calculate_action.setShortcut(QKeySequence("F5"))
         tb.addSeparator()
         self.toolbar_export_stk_action = tb.addAction(
             "Export", lambda: self.navigation.set_current_page("export")
@@ -300,7 +303,9 @@ class MainWindow(QMainWindow):
         self._action(view, "Toggle Ground Grid", self.viewer.toggle_grid)
 
         analysis = self.menuBar().addMenu("&Analysis")
-        self._action(analysis, "Calculate / Recalculate", self.schedule_regeneration, "Ctrl+R")
+        self.analysis_calculate_action = self._action(
+            analysis, "Calculate", self.schedule_regeneration, "Ctrl+R"
+        )
         analysis.addSeparator()
         for label, key in (
             ("Overview", "overview"),
@@ -331,8 +336,11 @@ class MainWindow(QMainWindow):
         self._project_replaced()
         self._dirty = False
         self.load_into_ui()
-        self.schedule_regeneration()
-        self.statusBar().showMessage(f"Loaded preset: {preset_name}", 4000)
+        self._set_solution_state(
+            SolutionState.NO_SOLUTION,
+            "NO SOLUTION — preset loaded; press Calculate.",
+        )
+        self.statusBar().showMessage(f"Loaded preset: {preset_name}; calculation required", 4000)
 
     def load_into_ui(self):
         self._loading_ui = True
@@ -344,6 +352,7 @@ class MainWindow(QMainWindow):
         self.limits.load(self.project.limits)
         self.adcs_panel.load(self.project.adcs)
         self.mission_geometry_enabled.setChecked(self.project.mission_geometry.enabled)
+        self._update_mission_geometry_controls()
         self.orbit_panel.load(self.project.orbit)
         self.sensor_panel.load(self.project.sensor)
         self.fmc_panel.load(self.project.fmc, self.project.config.duration_s)
@@ -387,8 +396,9 @@ class MainWindow(QMainWindow):
     def _ui_changed(self):
         if self._loading_ui:
             return
-        # Invalidate immediately, before parsing or the debounce window.  A worker
-        # for the previous revision must never make an edited project current.
+        self._update_mission_geometry_controls()
+        # Invalidate immediately. A worker for the previous revision must never
+        # make an edited project current, but edits never start a new solve.
         self._project_revision += 1
         self._inputs_valid = False
         self._dirty = True
@@ -411,7 +421,11 @@ class MainWindow(QMainWindow):
         self.debounce.stop()
         self._set_solution_state(
             SolutionState.STALE if self.solution is not None else SolutionState.NO_SOLUTION,
-            "Results out of date — validating inputs…",
+            (
+                "STALE — mission inputs changed; press Recalculate."
+                if self.solution is not None
+                else "NO SOLUTION — mission inputs changed; press Calculate."
+            ),
         )
         try:
             projected = deepcopy(self.project)
@@ -456,7 +470,14 @@ class MainWindow(QMainWindow):
         self.project_summary.update_project(
             self.project, self.solution, self.adcs_solution, self.mission_solution
         )
-        self.schedule_regeneration()
+        self._set_solution_state(
+            SolutionState.STALE if self.solution is not None else SolutionState.NO_SOLUTION,
+            (
+                "STALE — mission inputs changed; press Recalculate."
+                if self.solution is not None
+                else "NO SOLUTION — mission inputs changed; press Calculate."
+            ),
+        )
 
     def _apply_mission_geometry(self, project: Project) -> None:
         project.mission_geometry = MissionGeometryConfig(self.mission_geometry_enabled.isChecked())
@@ -464,15 +485,28 @@ class MainWindow(QMainWindow):
         self.sensor_panel.apply(project)
         self.fmc_panel.apply(project)
 
+    def _update_mission_geometry_controls(self) -> None:
+        enabled = self.mission_geometry_enabled.isChecked()
+        self.orbit_panel.setEnabled(enabled)
+        self.sensor_panel.setEnabled(enabled)
+        self.fmc_panel.setEnabled(enabled)
+
     def schedule_regeneration(self):
+        """Explicitly start one background solve for the current project revision."""
         if not self._inputs_valid:
             self._set_solution_state(
                 SolutionState.ERROR, "Fix invalid inputs before recalculating or exporting."
             )
             return
+        if self.solution_state == SolutionState.CALCULATING:
+            return
+        self.debounce.stop()
         self._request_id += 1
-        self._set_solution_state(SolutionState.CALCULATING, "Recalculating current project…")
-        self.debounce.start()
+        self._set_solution_state(
+            SolutionState.CALCULATING,
+            "CALCULATING — running mission pipeline in the background…",
+        )
+        self.regenerate()
 
     def regenerate(self):
         logger.debug(
@@ -585,6 +619,7 @@ class MainWindow(QMainWindow):
         self.viewer.setEnabled(True)
         self.adcs_panel.set_results_stale(False)
         self._update_export_actions(enabled)
+        self._update_calculate_actions(SolutionState.CURRENT)
         self._time_changed(self.playback.time_s)
 
     def _set_solution_state(self, state: SolutionState, message: str, details: str = "") -> None:
@@ -594,13 +629,13 @@ class MainWindow(QMainWindow):
         stale = self.solution is not None and state != SolutionState.CURRENT
         outdated = state != SolutionState.CURRENT
         if state == SolutionState.CALCULATING:
-            badge, color, border = "Recalculating…", "#cbd5e1", "#475569"
+            badge, color, border = "CALCULATING", "#cbd5e1", "#475569"
         elif state == SolutionState.ERROR:
             badge, color, border = "✕ Invalid / calculation error", "#fca5a5", "#ef4444"
         elif state == SolutionState.STALE:
-            badge, color, border = "⚠ Results out of date", "#fde68a", "#f59e0b"
+            badge, color, border = "STALE — mission inputs changed", "#fde68a", "#f59e0b"
         elif state == SolutionState.NO_SOLUTION:
-            badge, color, border = "No solution", "#cbd5e1", "#475569"
+            badge, color, border = "NO SOLUTION", "#cbd5e1", "#475569"
         else:
             badge, color, border = "Current", "#86efac", "#10b981"
         self.status_button.setText(badge)
@@ -625,6 +660,7 @@ class MainWindow(QMainWindow):
         self.viewer.setEnabled(have_previous)
         self.map_view.setEnabled(True)
         self.adcs_panel.set_results_stale(outdated)
+        self._update_calculate_actions(state)
         if state in (SolutionState.NO_SOLUTION, SolutionState.ERROR):
             self.timeline_widget.set_solution(None)
             self.maneuver_list.set_solution(None)
@@ -634,6 +670,21 @@ class MainWindow(QMainWindow):
             self.analysis_overview.set_solution(self.project, None)
             self.project_summary.update_project(self.project, None, None, None)
         self._update_export_actions(False)
+
+    def _update_calculate_actions(self, state: SolutionState) -> None:
+        action_text = (
+            "Calculating…"
+            if state == SolutionState.CALCULATING
+            else "Recalculate"
+            if state in (SolutionState.CURRENT, SolutionState.STALE)
+            else "Calculate"
+        )
+        action_enabled = self._inputs_valid and state != SolutionState.CALCULATING
+        for action_name in ("calculate_action", "analysis_calculate_action"):
+            action = getattr(self, action_name, None)
+            if action is not None:
+                action.setText(action_text)
+                action.setEnabled(action_enabled)
 
     def _is_current_solution(self, require_adcs: bool = False) -> bool:
         if (
@@ -762,7 +813,6 @@ class MainWindow(QMainWindow):
         self._project_replaced()
         self._dirty = False
         self.load_into_ui()
-        self.schedule_regeneration()
 
     def open_project(self):
         if not self._confirm_replace_modified_project():
@@ -787,15 +837,13 @@ class MainWindow(QMainWindow):
             if self.project.external_input_warnings:
                 warning = "\n".join(self.project.external_input_warnings)
                 self._set_solution_state(
-                    SolutionState.STALE,
-                    "External CSV changed since the project was saved — recalculate explicitly.",
+                    SolutionState.NO_SOLUTION,
+                    "NO SOLUTION — external CSV changed; press Calculate after review.",
                     warning,
                 )
                 self.statusBar().showMessage(self.project.external_input_warnings[0], 10000)
                 if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
                     QMessageBox.warning(self, "External CSV changed", warning)
-            else:
-                self.schedule_regeneration()
             logger.info("Successfully opened project from %s", path)
         except Exception as exc:  # noqa: BLE001 - GUI action boundary
             logger.error("Failed to load project from %s: %s", path, exc)
@@ -835,6 +883,10 @@ class MainWindow(QMainWindow):
         self.adcs_panel.set_solution(None)
         for kind in self._study_ids:
             getattr(self.adcs_panel, kind).set_error("No study for the current project.")
+        self._set_solution_state(
+            SolutionState.NO_SOLUTION,
+            "NO SOLUTION — project inputs loaded; press Calculate.",
+        )
 
     def save(self):
         if not self._inputs_valid:
@@ -1148,7 +1200,6 @@ class MainWindow(QMainWindow):
         self._project_replaced()
         self._dirty = True
         self.load_into_ui()
-        self.schedule_regeneration()
 
     def send_to_stk(self):
         if not self._is_current_solution():

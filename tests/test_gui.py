@@ -35,11 +35,14 @@ def test_window_project_load_and_export_action(qtbot, tmp_path, monkeypatch):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution is not None, timeout=5000)
     project_path = save_project(tmp_path / "saved", window.project)
     window.project.config.project_name = "changed"
     window._load_path(project_path)
     assert window.project.config.project_name == "Untitled"
+    assert window.solution_state == SolutionState.NO_SOLUTION
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=5000)
     output = tmp_path / "gui-export.a"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(output), ""))
@@ -64,6 +67,8 @@ def test_window_preset_loading(qtbot):
     assert scan.min_angle_deg == -30.0
     assert scan.max_angle_deg == 30.0
 
+    assert window.solution is None
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution is not None, timeout=5000)
     assert not window.solution.has_errors
     assert "✓" in window.status_button.text()
@@ -107,12 +112,16 @@ def test_preliminary_adcs_workspace_calculates_and_supports_wheel_failure(qtbot)
     qtbot.addWidget(window)
     window.show()
     window.adcs_panel.fidelity.setCurrentText(AnalysisFidelity.PRELIMINARY_ADCS.value)
+    assert window.adcs_solution is None
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.adcs_solution is not None, timeout=5000)
     assert window.adcs_solution.summary_metrics["allocation_rank"] == 3
     assert window.analysis_tabs.tabText(1).startswith("ADCS")
 
     enabled_item = window.adcs_panel.wheels.table.item(0, 9)
     enabled_item.setCheckState(Qt.CheckState.Unchecked)
+    assert window.solution_state == SolutionState.STALE
+    window.schedule_regeneration()
     qtbot.waitUntil(
         lambda: (
             window.adcs_solution is not None

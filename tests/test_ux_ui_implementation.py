@@ -182,6 +182,7 @@ def test_basic_advanced_share_one_model_and_switch_is_non_physical(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=5000)
     project_id = id(window.project)
     request_id = window._request_id
@@ -194,6 +195,8 @@ def test_basic_advanced_share_one_model_and_switch_is_non_physical(qtbot):
     assert window._request_id == request_id
 
     window.adcs_panel.inertia.sa_thickness.setValue(thickness + 0.01)
+    assert window.solution_state == SolutionState.STALE
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=5000)
     physical_request = window._request_id
 
@@ -214,6 +217,7 @@ def test_invalid_input_marks_results_stale_and_blocks_every_export(qtbot, monkey
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=5000)
     chooser_calls = []
     monkeypatch.setattr(
@@ -237,14 +241,15 @@ def test_outdated_worker_result_cannot_replace_newer_edit(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=5000)
     previous_solution = window.solution
     old_request = window._request_id
     window.mission.duration.setValue(window.project.config.duration_s + 1)
     assert window._request_id > old_request
-    assert window.solution_state == SolutionState.CALCULATING
+    assert window.solution_state == SolutionState.STALE
     window._calculated(old_request, (previous_solution, window.adcs_solution), "")
-    assert window.solution_state == SolutionState.CALCULATING
+    assert window.solution_state == SolutionState.STALE
     assert window._solution_revision != window._project_revision
 
 

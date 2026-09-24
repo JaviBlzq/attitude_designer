@@ -113,6 +113,7 @@ def test_view_navigation_and_cursor_do_not_recalculate(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
+    window.schedule_regeneration()
     qtbot.waitUntil(lambda: window.solution_state == SolutionState.CURRENT, timeout=10000)
     request_id = window._request_id
     for key in ("overview", "plots", "ground_map", "mission_3d"):
