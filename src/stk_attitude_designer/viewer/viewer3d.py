@@ -49,6 +49,8 @@ def make_slender_arrow(
 
 
 class AttitudeViewer(QWidget):
+    """Read-only presentation consumer of attitude and mission solutions."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -664,29 +666,36 @@ class AttitudeViewer(QWidget):
         index = int(np.clip(np.searchsorted(orbit.time_s, time_s), 0, len(orbit.time_s) - 1))
         position = np.asarray(orbit.r_ecef_m[index], dtype=float) / 1000.0
         radial = position / np.linalg.norm(position)
+        # OrbitStateSeries arrays are immutable. np.asarray and indexing may
+        # retain that read-only backing, so camera vectors must be derived by
+        # non-mutating expressions rather than normalized in place.
         velocity = np.asarray(orbit.v_ecef_m_s[index], dtype=float)
-        velocity /= max(np.linalg.norm(velocity), 1e-12)
+        velocity_hat = velocity / max(np.linalg.norm(velocity), 1e-12)
         mode = self.camera_mode
         if mode == "earth_overview":
             self._plotter.camera_position = [(25500, 18000, 14000), (0, 0, 0), (0, 0, 1)]
         elif mode == "follow_satellite":
             self._plotter.camera_position = [
-                position - 50 * velocity + 20 * radial,
+                position - 50 * velocity_hat + 20 * radial,
                 position,
                 radial,
             ]
         elif mode == "orbit_plane":
-            normal = np.cross(position, velocity)
-            normal /= max(np.linalg.norm(normal), 1e-12)
-            self._plotter.camera_position = [normal * 25000, (0, 0, 0), radial]
+            normal = np.cross(position, velocity_hat)
+            normal_hat = normal / max(np.linalg.norm(normal), 1e-12)
+            self._plotter.camera_position = [normal_hat * 25000, (0, 0, 0), radial]
         elif mode == "nadir":
-            self._plotter.camera_position = [position + 200 * radial, (0, 0, 0), velocity]
+            self._plotter.camera_position = [
+                position + 200 * radial,
+                (0, 0, 0),
+                velocity_hat,
+            ]
         elif mode == "payload" and mission.mission_geometry is not None:
             ray = mission.mission_geometry.footprints[index].boresight_ray_ecef
             self._plotter.camera_position = [position, position + ray * 1000.0, radial]
         elif mode == "spacecraft_closeup":
             self._plotter.camera_position = [
-                position + 0.005 * (radial - velocity),
+                position + 0.005 * (radial - velocity_hat),
                 position,
                 radial,
             ]

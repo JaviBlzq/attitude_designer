@@ -50,6 +50,8 @@ def mission_solution():
 
 def test_presentation_formats_pipeline_values_and_revision_identity():
     solution = mission_solution()
+    assert not solution.orbit.r_ecef_m.flags.writeable
+    assert not solution.mission_geometry.footprint_center_ecef_m.flags.writeable
     model = MissionPresentationModel(solution)
     assert model.nominal_ground_speed_str.endswith("km/s")
     assert model.desired_ground_speed_str.endswith("km/s")
@@ -84,6 +86,10 @@ def test_map_loads_packaged_coastlines_and_updates_from_shared_solution(qtbot):
     assert widget.coastline_path().is_file()
     assert widget.coastline_segments
     solution = mission_solution()
+    solution.orbit.lat_deg.setflags(write=False)
+    solution.orbit.lon_deg.setflags(write=False)
+    for footprint in solution.mission_geometry.footprints:
+        footprint.boundary_lat_lon_deg.setflags(write=False)
     widget.set_solution(solution)
     widget.set_time(4.0)
     assert widget.current_index > 0
