@@ -9,15 +9,21 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFrame,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
+    QRadioButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+from scipy.spatial.transform import Rotation
 
+from ..domain.mission import MissionSolution
 from ..domain.project import Project
 from ..domain.solution import AttitudeSolution, Severity
+from ..stk.conventions import StkConventions
+from . import theme
 
 
 class PreExportDialog(QDialog):
@@ -28,10 +34,12 @@ class PreExportDialog(QDialog):
         project: Project,
         solution: AttitudeSolution,
         parent: typing.Optional[QWidget] = None,
+        mission_solution: typing.Optional[MissionSolution] = None,
     ):
         super().__init__(parent)
         self.project = project
         self.solution = solution
+        self.mission_solution = mission_solution
         self.setWindowTitle("STK 13 Attitude Pre-Export Summary & Compliance Check")
         self.setMinimumSize(640, 560)
         self.resize(680, 620)
@@ -42,7 +50,7 @@ class PreExportDialog(QDialog):
         layout.setSpacing(14)
 
         header = QLabel("STK 13 Attitude File Pre-Export Verification")
-        header.setStyleSheet("font-size: 15px; font-weight: bold; color: #60a5fa;")
+        header.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {theme.ACCENT_LIGHT};")
         layout.addWidget(header)
 
         sub = QLabel(
@@ -50,8 +58,45 @@ class PreExportDialog(QDialog):
             "before generating the attitude file."
         )
         sub.setWordWrap(True)
-        sub.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        sub.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; font-size: 12px;")
         layout.addWidget(sub)
+
+        mode_box = QGroupBox("Attitude to export")
+        mode_layout = QVBoxLayout(mode_box)
+        self.programmed_radio = QRadioButton("Programmed Attitude (legacy)")
+        self.programmed_radio.setChecked(True)
+        self.final_radio = QRadioButton("Final Attitude (FMC-corrected)")
+        final_available = bool(
+            self.mission_solution is not None
+            and self.mission_solution.final_attitude is not None
+            and self.project.config.reference_frame.value == "VVLH"
+        )
+        self.final_radio.setEnabled(final_available)
+        if not final_available:
+            self.final_radio.setToolTip(
+                "Requires a current Mission Geometry solution in the VVLH reference frame."
+            )
+        mode_layout.addWidget(self.programmed_radio)
+        mode_layout.addWidget(self.final_radio)
+        self.fmc_status_badge = QLabel(self._fmc_status_text())
+        self.fmc_status_badge.setStyleSheet(
+            f"color: {theme.TEXT_SECONDARY}; background:{theme.SURFACE_1}; border:1px solid {theme.SURFACE_3}; "
+            "padding:4px 7px; border-radius:3px;"
+        )
+        mode_layout.addWidget(self.fmc_status_badge)
+        self.double_fmc_warning = QLabel(
+            "WARNING: Final attitude already includes FMC pointing correction. "
+            "Do not apply additional FMC in STK."
+        )
+        self.double_fmc_warning.setWordWrap(True)
+        self.double_fmc_warning.setStyleSheet(
+            f"color:{theme.STATUS_WARNING}; background:{theme.WARNING_SURFACE}; border:1px solid {theme.WARNING_BORDER}; padding:6px;"
+        )
+        self.double_fmc_warning.setVisible(False)
+        mode_layout.addWidget(self.double_fmc_warning)
+        self.selected_validation_label = QLabel()
+        mode_layout.addWidget(self.selected_validation_label)
+        layout.addWidget(mode_box)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -197,13 +242,13 @@ class PreExportDialog(QDialog):
             if disc_events:
                 w_layout.addWidget(
                     QLabel(
-                        f"⚠ {len(disc_events)} profile transition discontinuity/discontinuities detected."
+                        f"{len(disc_events)} profile transition discontinuity/discontinuities detected."
                     )
                 )
             for w in self.solution.warnings[:5]:
                 lbl = QLabel(f"• {w}")
                 lbl.setWordWrap(True)
-                lbl.setStyleSheet("color: #f59e0b; font-size: 11px;")
+                lbl.setStyleSheet(f"color: {theme.WARNING_BORDER}; font-size: 11px;")
                 w_layout.addWidget(lbl)
             if len(self.solution.warnings) > 5:
                 w_layout.addWidget(
@@ -221,28 +266,28 @@ class PreExportDialog(QDialog):
         s_layout.setContentsMargins(12, 8, 12, 8)
         if has_err:
             status_frame.setStyleSheet(
-                "QFrame#statusFrame { background-color: #3b1114; border: 1px solid #ef4444; border-radius: 4px; }"
+                f"QFrame#statusFrame {{ background-color: {theme.ERROR_SURFACE}; border: 1px solid {theme.ERROR_BORDER}; border-radius: 4px; }}"
             )
             s_label = QLabel(
-                "✕ LIMIT VIOLATIONS DETECTED: Kinematic limits are exceeded. Exporting may produce physically infeasible attitude for your spacecraft."
+                "LIMIT VIOLATIONS DETECTED: Kinematic limits are exceeded. Exporting may produce physically infeasible attitude for your spacecraft."
             )
-            s_label.setStyleSheet("color: #fca5a5; font-weight: bold; font-size: 11px;")
+            s_label.setStyleSheet(f"color: {theme.STATUS_ERROR}; font-weight: bold; font-size: 11px;")
         elif has_warn:
             status_frame.setStyleSheet(
-                "QFrame#statusFrame { background-color: #3b280c; border: 1px solid #f59e0b; border-radius: 4px; }"
+                f"QFrame#statusFrame {{ background-color: {theme.WARNING_SURFACE}; border: 1px solid {theme.WARNING_BORDER}; border-radius: 4px; }}"
             )
             s_label = QLabel(
-                "⚠ WARNINGS PRESENT: Attitude profile has warnings. Verify discontinuities or coupling before flight."
+                "WARNINGS PRESENT: Attitude profile has warnings. Verify discontinuities or coupling before flight."
             )
-            s_label.setStyleSheet("color: #fde68a; font-weight: bold; font-size: 11px;")
+            s_label.setStyleSheet(f"color: {theme.STATUS_WARNING}; font-weight: bold; font-size: 11px;")
         else:
             status_frame.setStyleSheet(
-                "QFrame#statusFrame { background-color: #0c2d1c; border: 1px solid #10b981; border-radius: 4px; }"
+                f"QFrame#statusFrame {{ background-color: {theme.VALID_SURFACE}; border: 1px solid {theme.VALID_BORDER}; border-radius: 4px; }}"
             )
             s_label = QLabel(
-                "✓ LOCAL CHECKS PASSED: No sampled kinematic violations. STK import and mission feasibility require independent verification."
+                "LOCAL CHECKS PASSED: No sampled kinematic violations. STK import and mission feasibility require independent verification."
             )
-            s_label.setStyleSheet("color: #6ee7b7; font-weight: bold; font-size: 11px;")
+            s_label.setStyleSheet(f"color: {theme.STATUS_VALID}; font-weight: bold; font-size: 11px;")
         s_label.setWordWrap(True)
         s_layout.addWidget(s_label)
         layout.addWidget(status_frame)
@@ -253,7 +298,7 @@ class PreExportDialog(QDialog):
             "Proceed with STK Export…", QDialogButtonBox.ButtonRole.AcceptRole
         )
         self.proceed_btn.setStyleSheet(
-            "background-color: #2563eb; color: #ffffff; font-weight: bold; padding: 6px 16px; border-radius: 4px;"
+            f"background-color: {theme.ACCENT_PRIMARY}; color: #ffffff; font-weight: bold; padding: 6px 16px; border-radius: 4px;"
         )
         cancel_btn = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
         cancel_btn.setStyleSheet("padding: 6px 14px;")
@@ -261,16 +306,66 @@ class PreExportDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self.programmed_radio.toggled.connect(self._refresh_export_mode)
+        self.final_radio.toggled.connect(self._refresh_export_mode)
+        self._refresh_export_mode()
+
+    @property
+    def export_final_attitude(self) -> bool:
+        """Whether the user explicitly selected the FMC-composed export path."""
+        return self.final_radio.isChecked()
+
+    def _selected_arrays(self) -> tuple[np.ndarray, np.ndarray]:
+        if self.export_final_attitude:
+            if self.mission_solution is None or self.mission_solution.final_attitude is None:
+                raise ValueError("Final mission attitude is unavailable")
+            final = self.mission_solution.final_attitude
+            return (
+                final.time_s,
+                StkConventions.to_stk_quaternions(
+                    # The stored quaternion maps body to VVLH; the convention
+                    # adapter performs the required reference-to-body inverse.
+                    Rotation.from_quat(final.quaternion_xyzw)
+                ),
+            )
+        return self.solution.time_s, self.solution.quaternion_stk
+
+    def _refresh_export_mode(self) -> None:
+        self.double_fmc_warning.setVisible(self.export_final_attitude)
+        try:
+            time_s, quaternions = self._selected_arrays()
+            norm_error = float(np.max(np.abs(np.linalg.norm(quaternions, axis=1) - 1.0)))
+            monotonic = bool(len(time_s) > 1 and np.all(np.diff(time_s) > 0))
+            valid = norm_error < 1e-6 and monotonic
+            self.selected_validation_label.setText(
+                f"Selected profile: {'PASS' if valid else 'FAIL'} · "
+                f"max quaternion norm error {norm_error:.2e} · "
+                f"timestamps {'monotonic' if monotonic else 'invalid'}"
+            )
+            self.selected_validation_label.setStyleSheet(
+                f"color: {theme.STATUS_VALID if valid else theme.STATUS_ERROR}; font-weight:bold;"
+            )
+            self.proceed_btn.setEnabled(valid)
+        except (TypeError, ValueError) as exc:
+            self.selected_validation_label.setText(f"Selected profile: FAIL · {exc}")
+            self.selected_validation_label.setStyleSheet(f"color:{theme.STATUS_ERROR}; font-weight:bold;")
+            self.proceed_btn.setEnabled(False)
+
+    def _fmc_status_text(self) -> str:
+        if self.mission_solution is None or self.mission_solution.fmc_status is None:
+            return "FMC status: unavailable"
+        status = self.mission_solution.fmc_status.value
+        return f"FMC status: {status}"
 
     def _create_card(self, title: str) -> tuple[QFrame, QVBoxLayout]:
         frame = QFrame()
         frame.setObjectName("cardFrame")
         frame.setStyleSheet(
-            "QFrame#cardFrame { background-color: #1a2234; border: 1px solid #334155; border-radius: 6px; padding: 10px; }"
+            f"QFrame#cardFrame {{ background-color: {theme.SURFACE_1}; border: 1px solid {theme.SURFACE_2}; border-radius: 2px; padding: 10px; }}"
         )
         t_label = QLabel(title)
         t_label.setStyleSheet(
-            "font-weight: bold; color: #93c5fd; font-size: 12px; margin-bottom: 4px;"
+            f"font-weight: bold; color: {theme.ACCENT_LIGHT}; font-size: 12px; margin-bottom: 4px;"
         )
         vbox = QVBoxLayout(frame)
         vbox.setContentsMargins(8, 8, 8, 8)
@@ -283,9 +378,9 @@ class PreExportDialog(QDialog):
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
         lbl = QLabel(label)
-        lbl.setStyleSheet("color: #94a3b8; font-size: 11px;")
+        lbl.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; font-size: 11px;")
         val = QLabel(value)
-        val.setStyleSheet("color: #f1f5f9; font-family: monospace; font-size: 11px;")
+        val.setStyleSheet(f"color: {theme.TEXT_PRIMARY}; font-family: monospace; font-size: 11px;")
         h.addWidget(lbl)
         h.addStretch()
         h.addWidget(val)
@@ -295,12 +390,12 @@ class PreExportDialog(QDialog):
         row = QWidget()
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
-        icon = QLabel("✓" if ok else "✕")
+        icon = QLabel("Pass" if ok else "Fail")
         icon.setStyleSheet(
-            f"color: {'#10b981' if ok else '#ef4444'}; font-weight: bold; font-size: 12px;"
+            f"color: {theme.VALID_BORDER if ok else theme.ERROR_BORDER}; font-weight: bold; font-size: 12px;"
         )
         lbl = QLabel(text)
-        lbl.setStyleSheet("color: #e2e8f0; font-size: 11px;")
+        lbl.setStyleSheet(f"color: {theme.TEXT_PRIMARY}; font-size: 11px;")
         h.addWidget(icon)
         h.addWidget(lbl)
         h.addStretch()
@@ -313,7 +408,7 @@ class PreExportDialog(QDialog):
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
         lbl = QLabel(label)
-        lbl.setStyleSheet("color: #cbd5e1; font-size: 11px;")
+        lbl.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; font-size: 11px;")
         h.addWidget(lbl)
         h.addStretch()
 
@@ -327,11 +422,11 @@ class PreExportDialog(QDialog):
                 else f"OK ({val_str} {status_str})"
             )
             badge.setStyleSheet(
-                f"color: {'#ef4444' if exceeded else '#10b981'}; font-family: monospace; font-size: 11px; font-weight: bold;"
+                f"color: {theme.ERROR_BORDER if exceeded else theme.VALID_BORDER}; font-family: monospace; font-size: 11px; font-weight: bold;"
             )
             h.addWidget(badge)
         else:
             val_lbl = QLabel(f"{val_str} (no limit)")
-            val_lbl.setStyleSheet("color: #64748b; font-family: monospace; font-size: 11px;")
+            val_lbl.setStyleSheet(f"color: {theme.TEXT_MUTED}; font-family: monospace; font-size: 11px;")
             h.addWidget(val_lbl)
         return row

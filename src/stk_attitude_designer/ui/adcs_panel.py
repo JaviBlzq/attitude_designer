@@ -8,7 +8,7 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -27,6 +27,7 @@ from .._compat import compat_zip as zip
 from ..adcs.config import AdcsConfig, AnalysisFidelity
 from ..adcs.inertia import InertiaMode
 from ..adcs.solution import AdcsSolution
+from . import theme
 from .inertia_panel import InertiaPanel
 from .monte_carlo_panel import MonteCarloPanel
 from .optimization_panel import OptimizationPanel
@@ -83,11 +84,11 @@ class AdcsPlotSet(QWidget):
             for values, label in dataset:
                 plotted.extend(axis.plot(solution.time_s, values, label=label, linewidth=1.2))
             if "margin" in ylabel.lower():
-                axis.axhspan(-100, 0, color="#ef4444", alpha=0.14, label="Saturated")
-                axis.axhspan(0, 20, color="#f59e0b", alpha=0.12, label="Low margin")
+                axis.axhspan(-100, 0, color=theme.ERROR_BORDER, alpha=0.14, label="Saturated")
+                axis.axhspan(0, 20, color=theme.WARNING_BORDER, alpha=0.12, label="Low margin")
             for event in solution.events:
                 if "Saturation" in event.type.value:
-                    axis.axvline(event.time_s, color="#ef4444", alpha=0.35, linewidth=0.8)
+                    axis.axvline(event.time_s, color=theme.ERROR_BORDER, alpha=0.35, linewidth=0.8)
             axis.set_xlabel("Time [s]")
             axis.set_ylabel(ylabel)
             legend = axis.legend(fontsize=7, loc="best")
@@ -113,7 +114,18 @@ class AdcsPanel(QWidget):
         header.addWidget(QLabel("Analysis Fidelity"))
         self.fidelity = QComboBox()
         self.fidelity.addItems([mode.value for mode in AnalysisFidelity])
+        closed_loop = self.fidelity.findText("closed_loop_aocs")
+        if closed_loop >= 0:
+            self.fidelity.setItemData(closed_loop, "Closed-Loop 6-DOF AOCS", Qt.ItemDataRole.ToolTipRole)
         header.addWidget(self.fidelity)
+        if closed_loop >= 0:
+            fidelity_name = QLabel("Closed-Loop 6-DOF AOCS")
+            fidelity_name.setStyleSheet(f"color: {theme.TEXT_SECONDARY};")
+            fidelity_name.hide()
+            self.fidelity.currentIndexChanged.connect(
+                lambda index: fidelity_name.setVisible(index == closed_loop)
+            )
+            header.addWidget(fidelity_name)
         self.advanced = QCheckBox("Advanced")
         header.addWidget(self.advanced)
         self.advanced.setVisible(False)
@@ -143,7 +155,7 @@ class AdcsPanel(QWidget):
         dyn_layout = QVBoxLayout(dynamics_box)
         disturbance_box = QGroupBox("Simple Disturbance Torque")
         disturbance = QFormLayout(disturbance_box)
-        self.disturbance_enabled = QCheckBox("Enable bias + sinusoidal load")
+        self.disturbance_enabled = QCheckBox("Enable disturbance torques")
         disturbance.addRow(self.disturbance_enabled)
         self.disturbance_fields = {}
         for prefix, label in (("constant", "Constant"), ("sinusoidal", "Sinusoidal amplitude")):
@@ -163,6 +175,27 @@ class AdcsPanel(QWidget):
         disturbance.addRow("Period [s]", self.disturbance_period)
         disturbance.addRow("Phase [deg]", self.disturbance_phase)
         dyn_layout.addWidget(disturbance_box)
+
+        self.physics_fields = {}
+        physics_box = QGroupBox("Disturbance Physics")
+        physics = QFormLayout(physics_box)
+        self.disturbance_mode = QComboBox()
+        self.disturbance_mode.addItems(("manual", "physics"))
+        self.disturbance_mode.currentIndexChanged.connect(self._update_dependencies)
+        self.disturbance_mode.currentIndexChanged.connect(self.changed)
+        physics.addRow("Model", self.disturbance_mode)
+        self.dipole_fields = []
+        for axis in "XYZ":
+            field = _spin()
+            field.valueChanged.connect(self.changed)
+            physics.addRow(f"Residual dipole {axis} [A·m²]", field)
+            self.dipole_fields.append(field)
+        for key, label in (("cd", "Drag coefficient Cd"), ("cr", "Reflectivity Cr"), ("area_m2", "Area [m²]")):
+            field = _spin(0)
+            field.valueChanged.connect(self.changed)
+            physics.addRow(label, field)
+            self.physics_fields[key] = field
+        dyn_layout.addWidget(physics_box)
 
         desat_box = QGroupBox("Automatic Momentum Unload (preliminary)")
         desat = QFormLayout(desat_box)
@@ -200,6 +233,42 @@ class AdcsPanel(QWidget):
         actuators_scroll.setWidgetResizable(True)
         actuators_scroll.setWidget(actuators_content)
         self.tabs.addTab(actuators_scroll, "3. Actuators")
+
+        closed_box = QGroupBox("Closed-Loop 6-DOF AOCS")
+        closed_form = QFormLayout(closed_box)
+        self.closed_fields = {}
+        initial_mode = QComboBox()
+        initial_mode.addItems(("DETUMBLE", "SAFE_SUN_ACQ", "FINE_NADIR"))
+        initial_mode.currentIndexChanged.connect(self.changed)
+        closed_form.addRow("Initial mode", initial_mode)
+        self.closed_fields["initial_mode"] = initial_mode
+        for model, label, noise, units in (
+            ("star_tracker", "Star Tracker", "nea_cross_boresight_arcsec", "arcsec"),
+            ("gyro", "IMU", "arw_deg_sqrt_hr", "deg/√h"),
+            ("sun_sensor", "Sun Sensor", "noise_deg", "deg"),
+            ("magnetometer", "Magnetometer", "noise_nT", "nT"),
+        ):
+            toggle = QCheckBox("Enabled")
+            toggle.toggled.connect(self.changed)
+            closed_form.addRow(label, toggle)
+            self.closed_fields[f"sensors.{model}.enabled"] = toggle
+            field = _spin(0)
+            field.valueChanged.connect(self.changed)
+            closed_form.addRow(f"{label} noise [{units}]", field)
+            self.closed_fields[f"sensors.{model}.{noise}"] = field
+        for path, label in (
+            ("mtq.max_dipole_Am2", "MTQ dipole limit [A·m²]"),
+            ("rcs.isp_s", "RCS specific impulse [s]"),
+            ("initial_propellant_kg", "RCS initial propellant [kg]"),
+        ):
+            field = _spin(0)
+            field.valueChanged.connect(self.changed)
+            closed_form.addRow(label, field)
+            self.closed_fields[path] = field
+        closed_scroll = QScrollArea()
+        closed_scroll.setWidgetResizable(True)
+        closed_scroll.setWidget(closed_box)
+        self.tabs.addTab(closed_scroll, "Closed-Loop AOCS")
 
         # Tab: 4. Payload & Power
         payload_power_content = QWidget()
@@ -300,13 +369,45 @@ class AdcsPanel(QWidget):
             self.disturbance_period,
             self.disturbance_phase,
         ):
-            field.setEnabled(self.disturbance_enabled.isChecked())
+            field.setEnabled(self.disturbance_enabled.isChecked() and self.disturbance_mode.currentText() == "manual")
+        physics_enabled = self.disturbance_enabled.isChecked() and self.disturbance_mode.currentText() == "physics"
+        disturbance = getattr(getattr(self, "_config", None), "disturbance", None)
+        for name, field in self.physics_fields.items():
+            field.setEnabled(physics_enabled and hasattr(disturbance, name))
+        for field in self.dipole_fields:
+            field.setEnabled(physics_enabled and hasattr(disturbance, "residual_dipole_Am2"))
         for field in self.desat_fields.values():
             field.setEnabled(self.desat_enabled.isChecked())
 
     def _advanced_changed(self, checked: bool):
         self.inertia.advanced.setChecked(checked)
         self.changed.emit()
+
+    def _sync_closed_fields(self, config, *, load):
+        for path, field in self.closed_fields.items():
+            target = getattr(config, "closed_loop", None)
+            *parents, attr = path.split(".")
+            for part in parents:
+                target = getattr(target, part, None)
+            value = getattr(target, attr, None)
+            if load:
+                field.setEnabled(value is not None)
+                if value is None:
+                    continue
+                if isinstance(field, QComboBox):
+                    field.setCurrentText(getattr(value, "value", value))
+                elif isinstance(field, QCheckBox):
+                    field.setChecked(value)
+                else:
+                    field.setValue(float(np.max(value)))
+            elif value is not None:
+                if isinstance(field, QComboBox):
+                    text = field.currentText()
+                    setattr(target, attr, type(value)(text) if hasattr(value, "value") else text)
+                elif isinstance(field, QCheckBox):
+                    setattr(target, attr, field.isChecked())
+                elif field.value() != float(np.max(value)):
+                    setattr(target, attr, field.value())
 
     def load(self, config: AdcsConfig):
         self._config = config
@@ -320,7 +421,7 @@ class AdcsPanel(QWidget):
             config.inertia_mode,
             config.geometry,
         )
-        self.wheels.load(config.wheels)
+        self.wheels.load(config.wheels, config.wheel_geometry, config.pyramid_cant_angle_deg)
         self.disturbance_enabled.setChecked(config.disturbance.enabled)
         for field, value in zip(
             self.disturbance_fields["constant"], config.disturbance.constant_Nm, strict=True
@@ -340,7 +441,14 @@ class AdcsPanel(QWidget):
         self.warning_margin.setValue(config.warning_margin_fraction)
         self.strict_limits.setChecked(config.strict_actuator_limits)
         self.payload.load(config)
-        self.power.load(config.power)
+        self.disturbance_mode.setCurrentText(getattr(config.disturbance, "mode", "manual"))
+        self.disturbance_mode.setEnabled(hasattr(config.disturbance, "mode"))
+        for field, value in zip(self.dipole_fields, getattr(config.disturbance, "residual_dipole_Am2", (0, 0, 0)), strict=True):
+            field.setValue(value)
+        for name, field in self.physics_fields.items():
+            field.setValue(getattr(config.disturbance, name, 0))
+        self._sync_closed_fields(config, load=True)
+        self.power.load(config.power, config)
         self.blockSignals(False)
         self._update_dependencies()
 
@@ -353,6 +461,8 @@ class AdcsPanel(QWidget):
         config.spacecraft_mass_kg = config.geometry.mass_kg
         config.inertia = self.inertia.manual_inertia()
         config.wheels = self.wheels.value(config.wheels)
+        config.wheel_geometry = self.wheels.geometry
+        config.pyramid_cant_angle_deg = self.wheels.cant_angle.value()
         config.disturbance.enabled = self.disturbance_enabled.isChecked()
         config.disturbance.constant_Nm = [
             field.value() for field in self.disturbance_fields["constant"]
@@ -368,9 +478,18 @@ class AdcsPanel(QWidget):
         config.warning_margin_fraction = self.warning_margin.value()
         config.strict_actuator_limits = self.strict_limits.isChecked()
         self.payload.apply(config)
-        self.power.apply(config.power)
+        if hasattr(config.disturbance, "mode"):
+            config.disturbance.mode = self.disturbance_mode.currentText()
+        if hasattr(config.disturbance, "residual_dipole_Am2"):
+            config.disturbance.residual_dipole_Am2 = [field.value() for field in self.dipole_fields]
+        for name, field in self.physics_fields.items():
+            if hasattr(config.disturbance, name):
+                setattr(config.disturbance, name, field.value())
+        self._sync_closed_fields(config, load=False)
+        self.power.apply(config.power, config)
 
     def set_solution(self, solution: typing.Optional[AdcsSolution]):
+        self.power.set_solution(solution)
         if solution is None:
             self.summary.setText(
                 "Kinematics Only mode: preliminary dynamics and actuator analysis skipped."

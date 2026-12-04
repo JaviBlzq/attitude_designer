@@ -27,6 +27,9 @@ graph TD
         TL[engine/timeline.py]
         KIN[engine/kinematics.py]
         ADCS[adcs/analysis.py]
+        PIPE[pipeline/mission_pipeline.py]
+        ORBIT[orbit/]
+        GEO[geometry/ + pointing/]
         ALLOC[adcs/allocation.py]
         OPT[adcs/optimization.py]
         MC[adcs/monte_carlo.py]
@@ -35,7 +38,7 @@ graph TD
     subgraph LayerDomain ["3. Pure Domain Models (src/stk_attitude_designer/domain)"]
         PROJ[Project & ProjectConfig]
         MAN[Hold, Slew, Scan Maneuvers]
-        SOL[AttitudeSolution & AdcsSolution]
+        SOL[AttitudeSolution, AdcsSolution & MissionSolution]
     end
 
     subgraph LayerExporters ["4. Persistence & Exporters"]
@@ -48,12 +51,16 @@ graph TD
     LayerUI --> LayerDomain
     LayerEngine --> LayerDomain
     LayerExporters --> LayerDomain
+    PIPE --> ORBIT
+    PIPE --> GEO
+    PIPE --> ADCS
 ```
 
 ### Decoupling Rules
 * **`domain/`**: Contains pure Python dataclasses and Enums (`Project`, `Maneuver`, `AttitudeSolution`). Does not import Qt, Matplotlib, or PyVista.
-* **`engine/` & `adcs/`**: Numerical routines implementing kinematics, Euler dynamics, and allocation using NumPy and SciPy. Can be executed headlessly in batch scripts or cloud workers.
-* **`ui/`**: PySide6 widgets that present data, handle user events, and dispatch solver requests.
+* **`engine/`, `orbit/`, `geometry/`, `pointing/` & `adcs/`**: Numerical routines implementing kinematics, propagation, WGS84 geometry, FMC, Euler dynamics, and allocation using NumPy and SciPy. They execute headlessly.
+* **`pipeline/`**: The single scientific entry point. `solve_mission()` publishes one immutable, revision-tagged `MissionSolution` consumed by every GUI result view.
+* **`ui/`**: PySide6 widgets present data, handle user events, and dispatch solver requests. Widgets do not call domain solvers independently.
 
 ---
 
@@ -75,10 +82,10 @@ sequenceDiagram
     Debounce->>MW: timeout -> regenerate()
     MW->>MW: Clone project (deepcopy) & increment request_id
     MW->>Pool: start(CalculationTask)
-    Note over Worker: Runs generate_solution() & analyze_adcs()
-    Worker->>MW: signals.complete.emit(request_id, solution)
-    MW->>MW: Check request_id == _request_id
-    MW->>MW: Update 3D Viewer, Plots, and Project Summary
+    Note over Worker: Runs solve_mission(project snapshot, context)
+    Worker->>MW: signals.complete.emit(request_id, MissionSolution)
+    MW->>MW: Check request_id and revision via belongs_to()
+    MW->>MW: Update map, 3D viewer, plots, timeline and summary
 ```
 
 ### Concurrency Guarantees
@@ -94,4 +101,3 @@ Logging is managed centrally via `src/stk_attitude_designer/logger.py`:
 * **Rotating File Handler**: Writes to `logs/stk_attitude_designer.log` with a 5 MB maximum size and 2 backup generations (`.log.1`, `.log.2`).
 * **Encoding**: Strict UTF-8 preservation for scientific symbols ($\boldsymbol{\tau}, \boldsymbol{\Omega}, \Delta\theta$).
 * **Safe Filesystem Fallback**: If the workspace `logs/` directory is read-only, logging automatically falls back to `~/.stk_attitude_designer/logs/` or the operating system temporary directory.
-

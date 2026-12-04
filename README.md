@@ -1,10 +1,12 @@
-# STK Attitude Designer 3.0
+# STK Attitude Designer — Open-Source Satellite AOCS & Mission Analysis Simulator (v4-dev)
 
-A native Windows desktop engineering application for designing, visualizing, and exporting spacecraft attitude trajectories, with fast preliminary ADCS feasibility analysis.
+> **100% Open Source (MIT License)** — Built for Senior Mission Analysts, AOCS Engineers, CubeSat/SmallSat teams, and Aerospace Researchers. Contributions, extensions, and community-driven mission plugins are welcome.
 
-Build complex single-axis and multi-axis attitude profiles (Holds, Slews, Repeating Scans, Custom Splines), inspect real-time synchronized 2D kinematics and 3D spacecraft orientation, verify kinematic limits (rates, accelerations, jerks), and export Ansys STK 13 precomputed attitude (`.a`) files and CSV trajectories.
+A native desktop engineering application for designing, simulating, visualizing, and exporting spacecraft attitude trajectories, orbital mission geometry, and closed-loop 6-DOF ADCS/AOCS performance.
 
-STK is **not** required to design, visualize, validate, or export attitude files.
+Build complex single-axis and multi-axis attitude profiles (Holds, Slews, Repeating Scans, Forward Motion Compensation, Target/Sun Pointing), propagate orbits (Keplerian, SGP4, J2 Secular & Numerical RK45), evaluate orbit-coupled space environment & physics disturbances, run closed-loop 6-DOF simulations (Sensors, MEKF, Reaction Wheels, Magnetorquers, RCS, ECSS Mode State Machine), inspect synchronized 2D WGS84 ground tracks and 3D spacecraft orientation, and export Ansys STK 13 precomputed attitude (`.a`) files and CSV/JSON engineering reports.
+
+STK is **not** required to design, simulate, visualize, validate, or export attitude files.
 
 ---
 
@@ -354,4 +356,40 @@ python -m mkdocs build --strict
 
 ---
 
-> **Engineering Disclaimer**: This tool performs preliminary rigid-body and actuator feasibility analysis. It does not replace detailed closed-loop ADCS simulation, flexible-body structural dynamics, or vendor-qualified actuator hardware-in-the-loop testing.
+---
+
+## v4 Capabilities (Implemented on `feature/v4-mission-geometry`)
+
+- **Corporate CAE Desktop Interface**: Restrained charcoal & steel-blue engineering theme, 1 px structural dividers, tabular monospace telemetry, synchronized 2D WGS84 ground-track/footprint map, and 3D PyVista viewer.
+- **Orbit-Coupled Space Environment (`environment/`)**:
+  - Analytical Sun ephemeris, conical umbra/penumbra eclipse fraction, and orbital solar $\beta$-angle.
+  - WMM2025 geomagnetic field model (`B_eci`, `B_ecef`) and piecewise exponential atmosphere with $F_{10.7}$ correction.
+  - **J2 Orbit Propagation (`J2Propagator`)**: Secular J2 drift and optional RK45 numerical mode with aerodynamic drag.
+- **Physics-Based ADCS & Power (`adcs/`)**:
+  - **Physical Disturbance Torques**: Gravity Gradient, Aerodynamic, Solar Radiation Pressure (SRP), and Residual Magnetic Dipole ($\mathbf{m}_{\text{res}} \times \mathbf{B}$).
+  - **Wheel Physics**: Gyroscopic coupling ($\boldsymbol{\omega} \times A\mathbf{h}_w$), zero-crossing stiction band detection (`minimum_speed_rpm`), and sub-step desaturation integration.
+  - **Solar Generation & Battery SoC**: Solar array cosine efficiency, net bus power, battery State-of-Charge (SoC) / Depth-of-Discharge (DoD), and `BATTERY_SOC_LOW` alerts.
+  - **Keep-Out & Pointing Laws**: Vectorized Sun/Earth-limb/Moon exclusion cone checks (`evaluate_keepout_cones`), `GeodeticTargetPointingLaw`, and `SunPointingLaw`.
+- **Closed-Loop 6-DOF AOCS Simulator (`adcs/closed_loop/`)**:
+  - Fixed-step RK4 coupled body-wheel dynamics separating `ReferenceState`, `TruthState`, and `EstimatedState`.
+  - **Seeded Sensor Suite**: Star Tracker (anisotropic NEA, FIFO latency, Sun/Earth/rate blinding), Gyro/IMU (ARW, RRW, bias instability), Sun Sensor, and Magnetometer.
+  - **Attitude Determination**: `TRIAD` / `QUEST` initialization + 6-state **MEKF** (attitude error + gyro bias) with sensor-outage coasting.
+  - **Actuators & Control Laws**: Reaction Wheels (saturation + viscous/Coulomb friction), Magnetorquers ($\boldsymbol{\tau} = \mathbf{m}\times\mathbf{B}$), RCS Thrusters (MIB, $I_{\text{sp}}$, propellant depletion), *B-dot* detumbling, *Eigenaxis* slew, PID/LQR fine-pointing, and MTQ momentum unloading.
+  - **ECSS-E-ST-60-30C Mode State Machine**: `DETUMBLE` $\rightarrow$ `SAFE_SUN_ACQ` $\rightarrow$ `COARSE_NADIR` / `FINE_NADIR` / `TARGET_TRACK` / `MOMENTUM_UNLOAD` / `SAFE_FAULT` with dwell timers and FDIR guards.
+
+---
+
+## Open-Source Vision & Ambitious Roadmap
+
+This project is committed to remaining **100% Open Source under the [MIT License](LICENSE)**, with the long-term goal of providing a complete, transparent, industry-grade alternative to proprietary mission-analysis and AOCS suites for Senior Mission Analysts, universities, and NewSpace teams.
+
+| Horizon | Target Capabilities |
+| :--- | :--- |
+| **Tier P0 — Space Environment & Physical Sizing** *(Implemented)* | Orbit-coupled Sun/eclipse/$\beta$, WMM2025 geomagnetic field, atmosphere, J2 secular/RK45 propagator, GG/Aero/SRP/Magnetic disturbances, RW gyroscopic coupling & zero-crossing, solar power & battery SoC, keep-out cones, geodetic target & sun pointing. |
+| **Tier P1 — Closed-Loop 6-DOF AOCS** *(Implemented)* | 6-DOF RK4 plant, Star Tracker/IMU/Sun/Mag sensor suite, TRIAD/QUEST + 6-state MEKF, RW + MTQ ($\mathbf{m}\times\mathbf{B}$) + RCS actuators, B-dot/Eigenaxis/LQR controllers, ECSS mode state machine & FDIR. |
+| **Tier P2 — ECSS Pointing Budgets, Mission Ops & Trade-Space** *(Next)* | **ECSS-E-ST-60-10C Pointing Error Engineering** (time-domain APE, AKE, sliding-window RPE, PDE, MPE at 95%/99.7% + optical pixel smear/GSD coupling); **Ground Station Access & Link Budget** (AOS/LOS windows, elevation masks, Doppler, downlink volume vs. imaging buffer, AOI revisit & swath coverage); **Closed-Loop Monte Carlo & Multi-Objective Pareto Trade-Space** (parallel dispersion campaigns + Tornado/Spearman sensitivity + Agility vs. Mass/Power Pareto frontiers). |
+| **Tier P3 — High-Fidelity Dynamics, Precision Geodesy & HIL** *(Ambitious)* | **Flexible Appendages & RW Micro-Vibration Jitter PSD** coupled to LOS; **Propellant Slosh** models; **Precision Geodesy** (IERS EOP `finals2000A.data`, IAU-2006/2000A GCRF$\leftrightarrow$ITRF, DEM terrain elevation); **Full Standards Interoperability** (STK `.e` ephemeris, CCSDS OEM/AEM import/export, arbitrary-frame `.a` export); **CMG / VSCMG Actuators**; **SIL / HIL Real-Time Bridge** (UDP/Serial flight-software interface & C/Rust FSW code-gen); **Multi-Satellite Constellation & Formation-Flying** attitude coordination. |
+
+---
+
+> **Open-Source & Engineering Disclaimer**: Licensed under the MIT License ([LICENSE](LICENSE)). While the v4 engine now includes closed-loop 6-DOF AOCS dynamics and orbit-coupled physics, flight missions must always validate critical maneuvers against hardware-in-the-loop (HIL) benches and mission-specific qualification standards.

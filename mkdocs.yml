@@ -87,4 +87,11 @@ nav:
       - 24. Testing & Verification Suite: 24_testing.md
       - 25. Glossary of Terms & Symbols: 25_glossary.md
       - 26. Frequently Asked Questions (FAQ): 26_faq.md
-
+  - v4 Mission Geometry & FMC:
+      - 27. Orbit Propagation: 27_orbit_propagation.md
+      - 28. Mission Geometry & WGS84: 28_mission_geometry.md
+      - 29. Optical Sensor Model: 29_sensor_model.md
+      - 30. Ground Footprint & Swaths: 30_ground_footprint.md
+      - 31. Forward Motion Compensation (FMC): 31_fmc.md
+      - 32. 2D Geographic Ground View: 32_2d_ground_view.md
+      - 33. 3D Mission Environment View: 33_3d_mission_view.md

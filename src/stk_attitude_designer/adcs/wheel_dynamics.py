@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import typing
-
 import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import cumulative_trapezoid
@@ -12,11 +10,25 @@ from .config import DesaturationConfig
 from .wheel import ReactionWheel
 
 
+def _crossing_time(displacement, rate, slope):
+    """First nonnegative root for linearly interpolated wheel torque."""
+    if slope == 0:
+        t = displacement / rate if rate else np.inf
+        return t if t >= 0 else np.inf
+    discriminant = rate * rate + 2 * slope * displacement
+    if discriminant < 0:
+        return np.inf
+    q = -rate - np.copysign(np.sqrt(discriminant), rate)
+    if q == 0:
+        return 0.0
+    return min((t for t in (q / slope, -2 * displacement / q) if t >= 0), default=np.inf)
+
+
 def integrate_wheel_states(
     time_s: NDArray[np.float64],
     wheel_torque_Nm: NDArray[np.float64],
     wheels: list[ReactionWheel],
-    desaturation: typing.Optional[DesaturationConfig] = None,
+    desaturation: DesaturationConfig | None = None,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.bool_], NDArray[np.float64]]:
     """Integrate dH/dt=tau on a strictly increasing, possibly nonuniform grid."""
     time = np.asarray(time_s, dtype=float)
@@ -44,27 +56,48 @@ def integrate_wheel_states(
         limits = np.asarray([wheel.max_momentum_Nms for wheel in wheels])
         for k in range(1, len(time)):
             dt = time[k] - time[k - 1]
-            cooldown = np.maximum(0.0, cooldown - dt)
-            trigger = (
-                (np.abs(momentum[k - 1]) >= cfg.threshold_fraction * limits)
-                & (remaining <= 0)
-                & (cooldown <= 0)
-            )
-            remaining[trigger] = cfg.unload_duration_s
-            unloading = remaining > 0
-            target = np.sign(momentum[k - 1]) * cfg.target_fraction * limits
-            direction = -np.sign(momentum[k - 1] - target)
-            unload[k, unloading] = direction[unloading] * cfg.unload_rate_Nms_s
-            next_h = momentum[k - 1] + 0.5 * (torque[k - 1] + torque[k]) * dt
-            next_h += unload[k] * dt
-            crossed = unloading & ((next_h - target) * (momentum[k - 1] - target) <= 0)
-            next_h[crossed] = target[crossed]
-            remaining = np.maximum(0.0, remaining - dt)
-            finished = crossed | (unloading & (remaining <= 0))
-            cooldown[finished] = cfg.cooldown_s
-            remaining[crossed] = 0.0
-            momentum[k] = next_h
-            active[k] = bool(np.any(unloading))
+            for j, start_rate in enumerate(torque[k - 1]):
+                slope = (torque[k, j] - start_rate) / dt
+                h = momentum[k - 1, j]
+                left = dt
+                threshold = cfg.threshold_fraction * limits[j]
+                while left > 0:
+                    rate = start_rate + slope * (dt - left)
+                    if cooldown[j] > 0:
+                        step = min(left, cooldown[j])
+                        cooldown[j] -= step
+                    elif remaining[j] > 0:
+                        target = np.copysign(cfg.target_fraction * limits[j], h)
+                        external = -np.sign(h - target) * cfg.unload_rate_Nms_s
+                        combined = rate + external
+                        hit = _crossing_time(target - h, combined, slope)
+                        step = min(left, remaining[j], hit)
+                        unload[k, j] += external * step / dt
+                        h += external * step
+                        remaining[j] -= step
+                        active[k] |= step > 0
+                        if step == hit or remaining[j] == 0:
+                            remaining[j] = 0
+                            cooldown[j] = cfg.cooldown_s
+                    elif abs(h) >= threshold:
+                        if (
+                            cfg.unload_duration_s <= 0
+                            or cfg.target_fraction >= cfg.threshold_fraction
+                        ):
+                            raise ValueError("Invalid unload duration or target threshold")
+                        remaining[j] = cfg.unload_duration_s
+                        continue
+                    else:
+                        crossing = min(
+                            _crossing_time(bound - h, rate, slope)
+                            for bound in (-threshold, threshold)
+                        )
+                        step = min(left, crossing)
+                        if step == crossing:
+                            remaining[j] = cfg.unload_duration_s
+                    h += (rate + 0.5 * slope * step) * step
+                    left -= step
+                momentum[k, j] = h
 
     speed_rpm = momentum / inertia[None, :] * (60.0 / (2.0 * np.pi))
     return momentum, speed_rpm, active, unload

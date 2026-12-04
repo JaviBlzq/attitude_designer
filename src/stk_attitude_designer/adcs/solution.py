@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-import typing
 
 import numpy as np
 from numpy.typing import NDArray
 
 from ..domain.solution import Severity
+from .closed_loop.types import ClosedLoopResult
 
 
 class AdcsEventType(str, Enum):
@@ -32,8 +32,8 @@ class AdcsEvent:
     message: str
     severity: Severity = Severity.WARNING
     wheel: str = ""
-    value: typing.Optional[float] = None
-    limit: typing.Optional[float] = None
+    value: float | None = None
+    limit: float | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,10 @@ class AdcsSolution:
     warnings: tuple[str, ...] = field(default_factory=tuple)
     violations: tuple[AdcsEvent, ...] = field(default_factory=tuple)
     summary_metrics: dict[str, object] = field(default_factory=dict)
+    environment_series: tuple = ()
+    power_soc: dict | None = None
+    keepout: dict | None = None
+    closed_loop: ClosedLoopResult | None = None
 
     @property
     def has_errors(self) -> bool:

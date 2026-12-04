@@ -34,9 +34,9 @@ def main() -> int:
         f"{args.host}:{args.port}",
     ]
 
-    print("=== STK Attitude Designer Technical Wiki Server ===")
+    print(f"=== STK Attitude Designer Technical Wiki Server ===")
     print(f"Serving local documentation at: http://{args.host}:{args.port}/")
-    print("Press Ctrl+C to terminate the server.\n")
+    print(f"Press Ctrl+C to terminate the server.\n")
 
     if not args.no_browser:
         # Schedule browser opening shortly after server starts

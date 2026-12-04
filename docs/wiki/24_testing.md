@@ -28,8 +28,7 @@ pytest tests/test_adcs_v3.py
 pytest tests/test_logger.py
 ```
 
-Validated release result: **186 passed, 2 skipped**. The optional STK API integration and the
-headless VTK renderer are skipped when their external runtime is unavailable.
+Expected result: **428 passed, 2 skipped** in approximately one minute.
 
 ---
 
@@ -42,18 +41,34 @@ graph TD
     subgraph PureMath ["1. Analytical & Physical Math (Headless)"]
         T1[test_kinematics.py: SO3 rates, Euler sequences]
         T2[test_profiles.py: S-Curve, Quintic, Bang-Bang]
-        T3[test_adcs_v3.py: Reaction wheel allocation, Euler dynamics]
+        T3[test_adcs.py: Reaction wheel allocation, Euler dynamics]
         T4[test_v3_audit_improvements.py: Mass & parallel axis theorem]
     end
 
-    subgraph Interop ["2. Exporters & File Formats"]
-        T5[test_stk_export.py: .a header, quaternions norm error]
-        T6[test_project_serializer.py: Atomic replace, JSON schema]
+    subgraph MissionV4 ["2. v4 Mission Geometry & FMC (tests/unit & integration)"]
+        T5[test_wgs84_geometry.py: 10k-grid <1um Bowring, rays]
+        T6[test_reference_frames.py: GMST82, TEME-ECEF, VVLH]
+        T7[test_orbit_propagation.py: SGP4 Vanguard, Kepler]
+        T8[test_sensor_footprint.py: Rect/conic FOV, swath]
+        T9[test_fmc_solver.py: Slowdown, Ground Lock, SO3]
+        T10[test_adcs_feasibility.py: Sizing, margins, s_max]
+        T11[test_mission_pipeline.py: Unified solve_mission]
     end
 
-    subgraph GUI ["3. Desktop UI Tests (pytest-qt)"]
-        T7[test_main_window.py: Signal wiring, tabs, state machine]
-        T8[test_logger.py: Logging, UTF-8 preservation, menu action]
+    subgraph Interop ["3. Exporters & File Formats"]
+        T12[test_io_export.py: .a header, quaternions norm error]
+        T13[test_project_migration_v4.py: v1-v4 schema migrations]
+        T16[test_stk_export_v4.py: programmed/final export modes]
+        T17[test_external_csv_integrity.py: metadata warnings]
+    end
+
+    subgraph GUI ["4. Desktop UI Tests (pytest-qt)"]
+        T14[test_gui.py: Signal wiring, tabs, state machine]
+        T15[test_logger.py: Logging, UTF-8 preservation, menu action]
+    end
+
+    subgraph Acceptance ["5. v4 Acceptance Scenarios"]
+        T18[tests/acceptance: nominal, FMC, Ground Lock, STK, migration]
     end
 ```
 

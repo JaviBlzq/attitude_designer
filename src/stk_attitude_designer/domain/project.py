@@ -6,11 +6,24 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ..adcs.config import AdcsConfig
+if TYPE_CHECKING:
+    from ..adcs.config import AdcsConfig
+
+
+def _default_adcs():
+    from ..adcs.config import AdcsConfig
+
+    return AdcsConfig()
+
+
+from .fmc import FMCConfig
 from .limits import AttitudeLimits
 from .maneuvers import Maneuver, maneuver_from_dict
+from .orbit import OrbitDefinition
+from .project_migration import CURRENT_SCHEMA_VERSION, migrate_project_dict
+from .sensor import SensorDefinition
 
 
 class ReferenceFrame(str, Enum):
@@ -26,6 +39,28 @@ class ProgramMode(str, Enum):
 
     LEGACY_ABSOLUTE = "Legacy Absolute Commands"
     SEQUENTIAL = "Sequential Attitude Program"
+
+
+@dataclass(frozen=True)
+class MissionGeometryConfig:
+    """Explicit opt-in for the v4 orbit/sensor/FMC mission pipeline."""
+
+    enabled: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise TypeError("Mission Geometry enabled must be boolean")
+
+    def to_dict(self) -> dict[str, bool]:
+        return {"enabled": self.enabled}
+
+    @classmethod
+    def from_dict(cls, data: Any) -> MissionGeometryConfig:
+        if data is None:
+            return cls()
+        if not isinstance(data, dict):
+            raise TypeError("mission_geometry must be an object")
+        return cls(enabled=data.get("enabled", False))
 
 
 @dataclass
@@ -76,15 +111,21 @@ class Project:
     maneuvers: list[Maneuver] = field(default_factory=list)
     model_path: str = ""
     model_alignment_ypr_deg: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
-    adcs: AdcsConfig = field(default_factory=AdcsConfig)
+    adcs: AdcsConfig = field(default_factory=_default_adcs)
     program_mode: ProgramMode = ProgramMode.LEGACY_ABSOLUTE
+    orbit: OrbitDefinition | None = None
+    sensor: SensorDefinition | None = None
+    fmc: FMCConfig | None = None
+    mission_geometry: MissionGeometryConfig = field(default_factory=MissionGeometryConfig)
+    external_input_warnings: list[str] = field(default_factory=list, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)
         cfg["reference_frame"] = self.config.reference_frame.value
-        return {
+        result = {
             "format": "stk-attitude-designer-project",
             "version": 4,
+            "schema_version": CURRENT_SCHEMA_VERSION,
             "config": cfg,
             "limits": self.limits.to_dict(),
             "maneuvers": [m.to_dict() for m in self.maneuvers],
@@ -92,32 +133,41 @@ class Project:
             "model_alignment_ypr_deg": self.model_alignment_ypr_deg,
             "adcs": self.adcs.to_dict(),
             "program_mode": self.program_mode.value,
+            "mission_geometry": self.mission_geometry.to_dict(),
         }
+        if self.orbit is not None:
+            result["orbit"] = self.orbit.to_dict()
+        if self.sensor is not None:
+            result["sensor"] = self.sensor.to_dict()
+        if self.fmc is not None:
+            result["fmc"] = self.fmc.to_dict()
+        return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Project:
-        if data.get("format") != "stk-attitude-designer-project" or data.get("version") not in (
-            1,
-            2,
-            3,
-            4,
-        ):
-            raise ValueError("Unsupported project format or version")
-        cfg_data = dict(data["config"])
+        from ..adcs.config import AdcsConfig
+
+        migrated, source_version = migrate_project_dict(data)
+        cfg_data = dict(migrated["config"])
         cfg_data["reference_frame"] = ReferenceFrame(cfg_data["reference_frame"])
-        version = int(data["version"])
         return cls(
             config=ProjectConfig(**cfg_data),
-            limits=AttitudeLimits.from_dict(data.get("limits", {})),
-            maneuvers=[maneuver_from_dict(item) for item in data.get("maneuvers", [])],
-            model_path=data.get("model_path", ""),
-            model_alignment_ypr_deg=list(data.get("model_alignment_ypr_deg", [0, 0, 0])),
-            adcs=AdcsConfig.from_dict(data.get("adcs")),
+            limits=AttitudeLimits.from_dict(migrated.get("limits", {})),
+            maneuvers=[maneuver_from_dict(item) for item in migrated.get("maneuvers", [])],
+            model_path=migrated.get("model_path", ""),
+            model_alignment_ypr_deg=list(migrated.get("model_alignment_ypr_deg", [0, 0, 0])),
+            adcs=AdcsConfig.from_dict(migrated.get("adcs")),
             program_mode=(
-                ProgramMode(data.get("program_mode", ProgramMode.SEQUENTIAL.value))
-                if version >= 4
+                ProgramMode(migrated.get("program_mode", ProgramMode.SEQUENTIAL.value))
+                if source_version >= 4
                 else ProgramMode.LEGACY_ABSOLUTE
             ),
+            orbit=(OrbitDefinition.from_dict(migrated["orbit"]) if migrated.get("orbit") else None),
+            sensor=(
+                SensorDefinition.from_dict(migrated["sensor"]) if migrated.get("sensor") else None
+            ),
+            fmc=FMCConfig.from_dict(migrated["fmc"]) if migrated.get("fmc") else None,
+            mission_geometry=MissionGeometryConfig.from_dict(migrated.get("mission_geometry")),
         )
 
 

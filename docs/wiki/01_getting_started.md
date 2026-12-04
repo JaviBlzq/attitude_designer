@@ -13,8 +13,8 @@ This guide walks you through setting up the runtime environment, launching the a
 
 ## 1. System Requirements
 
-* **Operating System**: Windows 10/11 x64 for the supported standalone release and locked work-PC environment.
-* **Python Runtime**: CPython 3.9.4 or a later compatible version (64-bit required by the Windows lock).
+* **Operating System**: Windows 10/11 (64-bit), Linux (Ubuntu 22.04+ or compatible), or macOS (12+).
+* **Python Runtime**: Python 3.11 or Python 3.12 (64-bit recommended).
 * **Graphics**: Hardware OpenGL 3.3+ capable GPU (Intel Iris Xe, NVIDIA GeForce/RTX, AMD Radeon, or Apple Silicon).
 * **Display**: Minimum $1280 \times 800$ resolution ($1920 \times 1080$ recommended).
 
@@ -26,9 +26,9 @@ It is strongly recommended to install the project inside an isolated Python virt
 
 ```powershell
 # 1. Clone or open the repository directory
-cd C:\path\to\STK-Attitude-Designer
+cd C:\Users\jblaz\Documents\Dev\AOCS
 
-# 2. Create a virtual environment with Python 3.9.4
+# 2. Create a virtual environment with Python 3.11+
 python -m venv .venv
 
 # 3. Activate the virtual environment
@@ -36,12 +36,14 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 # Windows Command Prompt:
 # .\.venv\Scripts\activate.bat
-# 4. Upgrade pip to the supported line
-python -m pip install -U "pip<26"
+# Linux / macOS:
+# source .venv/bin/activate
 
-# 5. Install the tested lock and then this source tree
-python -m pip install -r requirements-py39.txt
-python -m pip install -e . --no-deps
+# 4. Upgrade pip and build tools
+python -m pip install --upgrade pip setuptools wheel
+
+# 5. Install the package in editable mode with development & documentation extras
+pip install -e ".[dev,model,docs]"
 ```
 
 To verify that the installation succeeded and all core dependencies are satisfied, run the test suite:
@@ -49,8 +51,7 @@ To verify that the installation succeeded and all core dependencies are satisfie
 ```powershell
 pytest -q
 ```
-Validated release result: `186 passed, 2 skipped`. The skips are the optional local STK API
-connector and the VTK renderer in headless Qt mode; native VTK startup is validated separately.
+Expected result: `428 passed, 2 skipped` (the skipped tests cover the optional live STK COM API connector and headless PyVista fallback when VTK offscreen is active).
 
 ---
 
@@ -63,7 +64,7 @@ You can launch the desktop application either via the installed console entrypoi
 stk-attitude-designer
 
 # Or directly via Python module:
-python -m stk_attitude_designer
+python -m stk_attitude_designer.main
 ```
 
 Upon launching, the main window displays the default 120-second **Nominal Hold** scenario in the **Basic Analysis** workspace.

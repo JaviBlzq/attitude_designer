@@ -83,6 +83,32 @@ def actuator_events(
                 )
                 events.append(event)
                 violations.append(event)
+    for j, wheel in enumerate(wheels):
+        limit = wheel.minimum_speed_rpm
+        if not wheel.enabled or limit is None or limit <= 0:
+            continue
+        speed = wheel_speed_rpm[:, j]
+        inside = np.abs(speed) <= limit
+        for i in range(len(speed)):
+            entered = inside[i] and (i == 0 or not inside[i - 1])
+            crossed = i > 0 and not inside[i - 1] and speed[i] * speed[i - 1] < 0
+            if entered or crossed:
+                entry = time_s[i]
+                if i:
+                    boundary = np.copysign(limit, speed[i - 1])
+                    fraction = (boundary - speed[i - 1]) / (speed[i] - speed[i - 1])
+                    entry = time_s[i - 1] + fraction * (time_s[i] - time_s[i - 1])
+                events.append(
+                    AdcsEvent(
+                        AdcsEventType.WHEEL_SPEED_LIMIT_APPROACH,
+                        float(entry),
+                        f"{wheel.name} enters low-speed stiction band",
+                        Severity.WARNING,
+                        wheel.name,
+                        float(limit if i else abs(speed[i])),
+                        limit,
+                    )
+                )
     return tuple(sorted(events, key=lambda e: e.time_s)), tuple(violations)
 
 
@@ -91,6 +117,7 @@ def limiting_constraint(
     speed_margin: NDArray[np.float64],
     momentum_margin: NDArray[np.float64],
     wheels: list[ReactionWheel],
+    time_s=None,
 ) -> dict[str, object]:
     candidates = (
         ("Torque", torque_margin),
@@ -100,6 +127,7 @@ def limiting_constraint(
     best_label = "None"
     best_margin = float("inf")
     best_wheel = ""
+    detail = {}
     for label, margins in candidates:
         for j, wheel in enumerate(wheels):
             if not wheel.enabled:
@@ -107,4 +135,19 @@ def limiting_constraint(
             value = float(np.min(margins[:, j]))
             if value < best_margin:
                 best_label, best_margin, best_wheel = label, value, wheel.name
-    return {"name": f"{best_wheel} {best_label}".strip(), "margin_fraction": best_margin}
+                index = int(np.argmin(margins[:, j]))
+                limit = {
+                    "Torque": wheel.effective_max_torque_Nm,
+                    "Speed": wheel.max_speed_rpm,
+                    "Momentum": wheel.max_momentum_Nms,
+                }[label]
+                detail = {
+                    "category": "RW " + label,
+                    "wheel": wheel.name,
+                    "limit": limit,
+                    "peak_value": (1.0 - value) * limit,
+                    "usage": 1.0 - value,
+                    "time_s": float(time_s[index]) if time_s is not None else None,
+                    "unit": {"Torque": "N m", "Speed": "rpm", "Momentum": "N m s"}[label],
+                }
+    return {"name": f"{best_wheel} {best_label}".strip(), "margin_fraction": best_margin, **detail}

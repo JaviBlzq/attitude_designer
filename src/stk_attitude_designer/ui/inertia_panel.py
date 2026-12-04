@@ -25,6 +25,7 @@ from ..adcs.inertia import (
     SpacecraftInertia,
     estimate_inertia_from_geometry,
 )
+from . import theme
 from .parameter_help import bind_parameter_help
 
 
@@ -144,7 +145,7 @@ class InertiaPanel(QGroupBox):
             "Estimated: Ixx = 18.00 kg·m² | Iyy = 15.00 kg·m² | Izz = 12.00 kg·m²"
         )
         self.lbl_estimated.setStyleSheet(
-            "background-color: #1e293b; color: #38bdf8; padding: 5px 8px; border-radius: 4px; "
+            f"background-color: {theme.SURFACE_1}; color: {theme.ACCENT_LIGHT}; padding: 5px 8px; border-radius: 4px; "
             "font-family: Consolas, monospace; font-size: 11px; font-weight: 600;"
         )
         geom_layout.addWidget(self.lbl_estimated)

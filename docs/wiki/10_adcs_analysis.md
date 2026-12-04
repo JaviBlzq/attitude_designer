@@ -36,15 +36,19 @@ flowchart LR
 ```
 
 To follow the commanded kinematic trajectory $(\boldsymbol{\omega}, \dot{\boldsymbol{\omega}})$, the required internal control torque exerted on the body is:
-$$\boldsymbol{\tau}_{\text{control}} = \mathbf{I}_{\text{sc}} \dot{\boldsymbol{\omega}} + \boldsymbol{\omega} \times \left( \mathbf{I}_{\text{sc}} \boldsymbol{\omega} + \mathbf{H}_{\text{rw}} \right) - \boldsymbol{\tau}_{\text{ext}}$$
+$$\boldsymbol{\tau}_{\text{control}} = \mathbf{I}_{\text{sc}} \dot{\boldsymbol{\omega}} + \boldsymbol{\omega} \times \left( \mathbf{I}_{\text{sc}} \boldsymbol{\omega} \right) - \boldsymbol{\tau}_{\text{ext}}$$
+
+> [!NOTE]
+> **Preliminary Model Formulation (Decision P5-01)**: The core rigid-body inverse dynamics solver (`adcs/rigid_body.py`) evaluates $\mathbf{I}\boldsymbol{\alpha} + \boldsymbol{\omega} \times (\mathbf{I}\boldsymbol{\omega})$. Reaction wheel gyroscopic cross-coupling ($\boldsymbol{\omega} \times \mathbf{H}_{\text{rw}}$) is deliberately omitted in this preliminary engineering model; wheel momentum and RPM are tracked via post-allocation integration.
 
 ---
 
 ## 2. Environmental Disturbance Torque Models
 
-The solver includes deterministic models for the dominant Low Earth Orbit (LEO) environmental disturbances:
+> [!NOTE]
+> **Implemented vs. Planned Models**: The current production solver (`adcs/disturbance.py`) applies user-configured constant and sinusoidal disturbance torques (`DisturbanceConfig`). The analytical Gravity Gradient and Geomagnetic Dipole formulations below represent planned orbital environment extensions for future high-fidelity releases.
 
-### 2.1 Gravity Gradient Torque
+### 2.1 Gravity Gradient Torque (Planned Formulation)
 Caused by the variation of Earth's gravitational field across the extended satellite geometry:
 $$\boldsymbol{\tau}_{\text{gg}} = \frac{3 \mu_{\oplus}}{R^3} \mathbf{c}_3 \times \left( \mathbf{I}_{\text{sc}} \mathbf{c}_3 \right)$$
 Where:
@@ -52,7 +56,7 @@ Where:
 * $R = R_{\oplus} + h_{\text{orbit}}$ is the orbital geocentric radius.
 * $\mathbf{c}_3$ is the unit vector pointing from the satellite center of mass toward Earth nadir, expressed in the spacecraft body frame.
 
-### 2.2 Residual Magnetic Dipole Torque
+### 2.2 Residual Magnetic Dipole Torque (Planned Formulation)
 Caused by interaction between the spacecraft internal magnetic dipole moment $\mathbf{m}_{\text{res}}$ (unshielded electronics, solar array wiring loops) and Earth's geomagnetic field $\mathbf{B}$:
 $$\boldsymbol{\tau}_{\text{mag}} = \mathbf{m}_{\text{res}} \times \mathbf{B}$$
 Where:

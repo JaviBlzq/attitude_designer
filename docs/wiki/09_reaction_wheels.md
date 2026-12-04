@@ -38,8 +38,11 @@ graph TD
 ```
 
 ### 1.1 The Classic 4-Wheel Pyramid
-The standard NASA/ESA redundant arrangement consists of 4 wheels arranged on the faces of a regular pyramid with cant angle $\beta$ from the horizontal plane:
-* Optimal isotropic cant angle: $\beta = \arctan(1/\sqrt{2}) \approx 54.74^\circ$, producing equal torque capability across all three axes.
+The application measures cant $\theta$ **from body +Z**, with default
+$\theta=\arccos(1/\sqrt{3})=54.735610317^\circ$. The equivalent elevation in the
+formulas below is $\beta=90^\circ-\theta=35.264389683^\circ$.
+Azimuths are 45, 135, 225 and 315 degrees. Each normalized axis is
+`[sin(theta)*cos(azimuth), sin(theta)*sin(azimuth), cos(theta)]`.
 $$\mathbf{a}_1 = \begin{bmatrix} \cos\beta \cos 45^\circ \\ \cos\beta \sin 45^\circ \\ \sin\beta \end{bmatrix}, \quad \mathbf{a}_2 = \begin{bmatrix} -\cos\beta \cos 45^\circ \\ \cos\beta \sin 45^\circ \\ \sin\beta \end{bmatrix}$$
 $$\mathbf{a}_3 = \begin{bmatrix} -\cos\beta \cos 45^\circ \\ -\cos\beta \sin 45^\circ \\ \sin\beta \end{bmatrix}, \quad \mathbf{a}_4 = \begin{bmatrix} \cos\beta \cos 45^\circ \\ -\cos\beta \sin 45^\circ \\ \sin\beta \end{bmatrix}$$
 
@@ -50,7 +53,7 @@ $$\mathbf{a}_3 = \begin{bmatrix} -\cos\beta \cos 45^\circ \\ -\cos\beta \sin 45^
 By Newton's third law, the control torque exerted on the spacecraft body is the negative of the sum of internal wheel torques:
 $$\boldsymbol{\tau}_{\text{body}} = -\mathbf{W} \boldsymbol{\tau}_{\text{wheel}}$$
 
-For $N > 3$ wheels, the system is over-determined (under-constrained). The minimum-norm least-squares torque allocation is obtained using the **Moore-Penrose pseudo-inverse** $\mathbf{W}^+ \in \mathbb{R}^{N \times 3}$:
+For $N > 3$ wheels, the system is underdetermined. The minimum-norm torque allocation is obtained using the **Moore-Penrose pseudo-inverse** $\mathbf{W}^+ \in \mathbb{R}^{N \times 3}$:
 $$\mathbf{W}^+ = \mathbf{W}^T \left( \mathbf{W} \mathbf{W}^T \right)^{-1}$$
 $$\boldsymbol{\tau}_{\text{wheel}} = -\mathbf{W}^+ \boldsymbol{\tau}_{\text{body}}$$
 
@@ -85,3 +88,76 @@ The **WheelPanel** provides real-time health and controllability metrics:
    * $\kappa > 10.0$: Ill-conditioned; requires excessive wheel torque along the weak axis.
 3. **Failure Simulation**: Unchecking any wheel's `Enabled` box removes its column from $\mathbf{W}$. The solver instantly recomputes $\mathbf{W}^+$, updates condition numbers, and verifies whether the remaining wheels can sustain the mission profile.
 
+## 5. v4 presets and body torque authority
+
+A wheel's maximum torque is a scalar limit about its own spin axis. It is not
+an independent X/Y/Z spacecraft torque capability. With `A = W`, the complete
+assembly obeys `tau_body = -A @ tau_wheels`.
+
+| Preset | Normalized body-frame axes |
+| --- | --- |
+| 3-Wheel Orthogonal | `[1,0,0]`, `[0,1,0]`, `[0,0,1]` |
+| 4-Wheel Pyramid | Formula above, adjustable cant from +Z |
+| 4-Wheel Symmetric / Tetrahedral | `[1,1,1]`, `[1,-1,-1]`, `[-1,1,-1]`, `[-1,-1,1]`, all divided by `sqrt(3)` |
+| Custom | Arbitrary N >= 3 nonzero finite vectors, normalized before allocation |
+
+`wheel_configuration_metrics(wheels)` exposes active A, original active indices,
+active count, rank, condition number, controllability, physical pure-axis torque
+authority and the authority of the configured allocator. Arrays of authority have
+X/Y/Z rows and positive/negative magnitude columns. Rank below three gives loss of
+three-axis control and infinite three-axis condition number.
+
+Pure-axis authority maximizes `lambda` subject to `-A @ tau = lambda * e_axis`
+and each wheel's derated bipolar torque limit, so transverse torque must be zero.
+Three bounded linear programs provide the six symmetric directional magnitudes.
+The [SciPy linear-programming interface](https://docs.scipy.org/doc/scipy/reference/optimize.linprog-highs.html)
+supplies the existing-dependency solver. The old `axis_torque_envelope_Nm` is retained
+as a projection/support diagnostic; it can include transverse torque and must not
+be used as pure-axis authority. These directional maxima cannot all be commanded
+simultaneously as independent body-axis bounds.
+
+For identical rotor limits T, orthogonal pure-axis authority is T. Both isotropic
+four-wheel presets give `4*T/sqrt(3)` along each signed body axis and satisfy
+`A @ A.T = (4/3)*I`. Production allocation continues to minimize weighted wheel
+torque norm. With unequal limits or weights it may reach a rotor limit before the
+physical envelope; `allocator_body_torque_authority_Nm` makes that distinction explicit.
+
+Use `AdcsConfig.set_wheel_geometry(...)` for presets and custom axes. Once Pyramid
+is selected, `set_pyramid_cant_angle(...)` or assignment to `pyramid_cant_angle_deg`
+rebuilds axes while preserving limits, weights, initial RPM and disabled states.
+Project schema v4 persists `wheel_geometry`, every normalized body-axis vector,
+wheel limits, allocation weight, enabled state, initial RPM and
+`pyramid_cant_angle_deg`. That angle is always measured **from body +Z**; it is
+never serialized as the complementary elevation from the XY plane. Custom files
+retain their stored axes without preset regeneration, while Pyramid reloads the
+stored cant and preserves all per-wheel engineering fields. Legacy files retain
+their stored axes as Custom. The wheel panel supplies the
+same presets, cant editor, authority display, arbitrary wheel editing and failure
+checkboxes; edits invalidate results and trigger the existing ADCS calculation.
+
+## 6. Mission/FMC feasibility API
+
+`analyze_project_fmc(project, fmc_result)` uses current hardware and body limits.
+It passes Phase 4's physical body kinematics through `analyze_adcs`, preserving
+the rigid-body, allocation, trapezoidal momentum and signed RPM implementations.
+The selected preliminary model is `I*alpha + omega cross (I*omega)` plus the
+existing additive disturbance load. Wheel gyroscopic feedback is not included.
+
+The result keeps separate Geometry, ADCS and combined FMC statuses. Saturation
+always fails mission feasibility regardless of the legacy non-strict display
+policy. Wheel timelines remain in the referenced `AdcsSolution`; summaries expose
+usage, margins, signed RPM extrema and the limiting quantity, wheel and time.
+
+`maximum_feasible_slowdown(...)` evaluates the real Phase 4 law and ADCS engine.
+Default target margin is 15%, resolution 0.01 and budget 128 evaluations. It checks
+nominal feasibility and full Slowdown first, then searches a descending grid;
+features narrower than the resolution can be missed. Optional bisection requires
+`assume_monotonic=True`, five monotonicity probes and consistent subsequent brackets;
+otherwise it falls back to the grid. Iterations are bounded (default 24).
+Ground Lock is reported independently because its acquisition differs from
+Slowdown(s=1). Requested FMC is preserved. A failed nominal baseline returns no
+recommendation; an exhausted budget is explicitly unresolved.
+
+The Phase 6 unified mission pipeline consumes these APIs without regenerating the
+wheel configuration. Full mission UI presentation remains Phase 7 work; neither
+the feasibility API nor the pipeline requires the GUI.

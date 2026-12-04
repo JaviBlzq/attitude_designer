@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Union
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from .._compat import compat_zip as zip
 from ..domain.project import ProjectConfig
+from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution
 from ..engine.rotations import unwrap_quaternion_signs
 from .frame_adapter import StkFrameAdapter
@@ -32,17 +34,70 @@ def write_attitude_file(
     solution.validate_arrays()
     if solution.has_errors:
         raise ValueError("Cannot export a solution with validation errors")
+    return _write_quaternion_file(
+        path,
+        config,
+        solution.time_s,
+        solution.quaternion_stk,
+        warning_count=len(solution.warnings),
+    )
+
+
+def write_mission_attitude_file(
+    path: Union[str, Path], config: ProjectConfig, solution: MissionSolution
+) -> ExportReport:
+    """Write the FMC-composed final attitude in the trajectory-owned VVLH frame.
+
+    ``MissionAttitudeSolution.quaternion_xyzw`` represents body-to-VVLH.  STK
+    ``AttitudeTimeQuaternions`` records require the inverse transform,
+    reference-to-body, while retaining SciPy/STK scalar-last ordering.
+    """
+    if solution.final_attitude is None:
+        raise ValueError(
+            "Mission final attitude is unavailable; enable Mission Geometry and recalculate"
+        )
+    if config.reference_frame.value != "VVLH":
+        raise ValueError(
+            "Final mission attitude export currently requires the VVLH reference frame"
+        )
+    attitude = solution.final_attitude
+    q = Rotation.from_quat(attitude.quaternion_xyzw).inv().as_quat()
+    return _write_quaternion_file(
+        path,
+        config,
+        attitude.time_s,
+        q,
+        warning_count=len(solution.warnings),
+    )
+
+
+def _write_quaternion_file(
+    path: Union[str, Path],
+    config: ProjectConfig,
+    time_s: np.ndarray,
+    quaternions_xyzw: np.ndarray,
+    *,
+    warning_count: int,
+) -> ExportReport:
+    """Validate and serialize one STK scalar-last quaternion time history."""
     if config.export_format != "AttitudeTimeQuaternions":
         raise ValueError("Version 1 exports quaternion-only AttitudeTimeQuaternions")
     if config.interpolation_method != "Lagrange":
         raise ValueError("Quaternion-only export uses Lagrange interpolation")
     if not 1 <= config.interpolation_order <= 20:
         raise ValueError("STK interpolation order must be between 1 and 20")
-    axes = StkFrameAdapter.coordinate_axes(config)
-    q = unwrap_quaternion_signs(solution.quaternion_stk)
+    time = np.asarray(time_s, dtype=float)
+    q = unwrap_quaternion_signs(np.asarray(quaternions_xyzw, dtype=float))
+    if time.ndim != 1 or q.shape != (len(time), 4) or len(time) < 2:
+        raise ValueError("Attitude export requires matching time and quaternion arrays")
+    if not np.all(np.isfinite(time)) or not np.all(np.isfinite(q)):
+        raise ValueError("Attitude export arrays must be finite")
+    if not np.all(np.diff(time) > 0):
+        raise ValueError("Attitude times must be strictly increasing")
     norm_error = float(np.max(np.abs(np.linalg.norm(q, axis=1) - 1)))
     if norm_error > 1e-8:
         raise ValueError("Quaternion normalization error exceeds tolerance")
+    axes = StkFrameAdapter.coordinate_axes(config)
     lines = [
         "stk.v.13.0",
         "",
@@ -51,7 +106,7 @@ def write_attitude_file(
         f"ScenarioEpoch {config.scenario_epoch_utc}",
         f"CentralBody {config.central_body}",
         f"CoordinateAxes {axes}",
-        f"NumberOfAttitudePoints {len(solution.time_s)}",
+        f"NumberOfAttitudePoints {len(time)}",
         f"InterpolationMethod {config.interpolation_method}",
         f"InterpolationOrder {config.interpolation_order}",
         "",
@@ -59,7 +114,7 @@ def write_attitude_file(
     ]
     lines.extend(
         f"{t:.12f} {a:.16e} {b:.16e} {c:.16e} {d:.16e}"
-        for t, (a, b, c, d) in zip(solution.time_s, q, strict=True)
+        for t, (a, b, c, d) in zip(time, q, strict=True)
     )
     lines.extend(["", "END Attitude", ""])
     output = Path(path)
@@ -70,10 +125,10 @@ def write_attitude_file(
     return ExportReport(
         output,
         len(q),
-        float(solution.time_s[0]),
-        float(solution.time_s[-1]),
+        float(time[0]),
+        float(time[-1]),
         norm_error,
-        len(solution.warnings),
+        warning_count,
     )
 
 

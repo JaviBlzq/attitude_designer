@@ -1,7 +1,8 @@
 """Editable reaction-wheel table and documented configuration presets."""
 
-from copy import deepcopy
 import typing
+from copy import deepcopy
+from dataclasses import replace
 
 from PySide6.QtCore import QLocale, Qt, Signal
 from PySide6.QtWidgets import (
@@ -20,8 +21,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..adcs.allocation import wheel_configuration_metrics
 from ..adcs.wheel import ReactionWheel
-from ..adcs.wheel_config import import_wheel_models, orthogonal_three_wheels, pyramid_four_wheels
+from ..adcs.wheel_config import (
+    WheelGeometry,
+    import_wheel_models,
+    orthogonal_three_wheels,
+    pyramid_four_wheels,
+    tetrahedral_four_wheels,
+)
+from . import theme
 from .parameter_help import ParameterHelpRegistry, bind_parameter_help, install_table_header_help
 
 
@@ -72,12 +81,29 @@ class WheelPanel(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setSpacing(6)
+        self.geometry = WheelGeometry.CUSTOM
+        self.geometry_label = QLabel("Custom wheel axes (normalized on input)")
+        layout.addWidget(self.geometry_label)
+        cant_layout = QHBoxLayout()
+        cant_layout.addWidget(QLabel("Pyramid cant from +Z:"))
+        self.cant_angle = QDoubleSpinBox()
+        self.cant_angle.setRange(1, 89)
+        self.cant_angle.setDecimals(9)
+        self.cant_angle.setValue(54.735610317)
+        self.cant_angle.setSuffix(" deg")
+        self.cant_angle.setEnabled(False)
+        self.cant_angle.valueChanged.connect(self._cant_changed)
+        cant_layout.addWidget(self.cant_angle)
+        layout.addLayout(cant_layout)
+        self.authority_label = QLabel()
+        self.authority_label.setWordWrap(True)
+        layout.addWidget(self.authority_label)
 
         # 1. Controllability Status Badge
         self.controllability_banner = QLabel("3-Axis Controllability: Checking...")
         self.controllability_banner.setStyleSheet(
-            "background-color: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 4px; "
-            "font-weight: 600; font-size: 11px; border: 1px solid #047857;"
+            f"background-color: {theme.VALID_SURFACE}; color: {theme.STATUS_VALID}; padding: 6px 10px; border-radius: 4px; "
+            f"font-weight: 600; font-size: 11px; border: 1px solid {theme.VALID_BORDER};"
         )
         layout.addWidget(self.controllability_banner)
 
@@ -102,8 +128,8 @@ class WheelPanel(QWidget):
             "Run Preliminary ADCS analysis to compute peak required torque, momentum, and speed sizing."
         )
         self.sizing_info.setStyleSheet(
-            "background-color: #0f172a; color: #e2e8f0; padding: 6px 10px; border-radius: 4px; "
-            "font-family: Consolas, monospace; font-size: 11px; border: 1px solid #1e293b;"
+            f"background-color: {theme.BG_DARK}; color: {theme.TEXT_PRIMARY}; padding: 6px 10px; border-radius: 4px; "
+            f"font-family: Consolas, monospace; font-size: 11px; border: 1px solid {theme.SURFACE_1};"
         )
         self.sizing_info.setWordWrap(True)
         sizing_layout.addWidget(self.sizing_info)
@@ -116,7 +142,23 @@ class WheelPanel(QWidget):
         self.table.setHorizontalHeaderLabels(self.HEADERS)
         install_table_header_help(
             self.table,
-            ("RW01", "RW02", "RW03", "RW04", "RW05", "RW06", "RW07", "RW08", "RW09", "RW10", "RW11", "RW12", "RW13", "RW14", "RW15"),
+            (
+                "RW01",
+                "RW02",
+                "RW03",
+                "RW04",
+                "RW05",
+                "RW06",
+                "RW07",
+                "RW08",
+                "RW09",
+                "RW10",
+                "RW11",
+                "RW12",
+                "RW13",
+                "RW14",
+                "RW15",
+            ),
         )
         delegate = NumericWheelDelegate(self.table)
         for column in (*range(1, 9), *range(10, 15)):
@@ -133,6 +175,8 @@ class WheelPanel(QWidget):
             ("Delete", self.delete_wheel),
             ("Load 3-Wheel Orthogonal", self.load_orthogonal),
             ("Load 4-Wheel Pyramid", self.load_pyramid),
+            ("Load Tetrahedral", self.load_tetrahedral),
+            ("Custom", self.select_custom),
             ("Import Wheel Model", self.import_model),
         )
         for label, slot in actions:
@@ -142,7 +186,12 @@ class WheelPanel(QWidget):
         layout.addLayout(buttons)
         bind_parameter_help(self.custom_margin_spin, "RW18")
 
-    def _on_table_item_changed(self):
+    def _on_table_item_changed(self, item=None):
+        if item is not None and item.column() in (1, 2, 3):
+            self.geometry = WheelGeometry.CUSTOM
+            self.cant_angle.setEnabled(False)
+            self.geometry_label.setText(self.geometry.value)
+        self.update_sizing_data(None)
         self._check_controllability()
         self.changed.emit()
 
@@ -151,49 +200,63 @@ class WheelPanel(QWidget):
 
         try:
             wheels = self.value()
+            metrics = wheel_configuration_metrics(wheels)
+            self.configuration_metrics = metrics
+            authority = metrics["body_torque_authority_Nm"]
+            self.authority_label.setText(
+                "Pure body torque authority [N m]: "
+                + " | ".join(
+                    f"+{axis}/-{axis}: {pair[0]:.5g}/{pair[1]:.5g}"
+                    for axis, pair in zip("XYZ", authority)
+                )
+                + "\nWheel max torque is along its own spin axis; body torque = -A × wheel torque."
+            )
+            self.authority_label.setToolTip(
+                f"Active wheel-axis matrix A: {metrics['wheel_axis_matrix']}"
+            )
             enabled = [w for w in wheels if w.enabled]
             if not enabled or len(enabled) < 3:
                 self.controllability_banner.setText(
-                    f"⚠ 3-Axis Controllable: NO (Only {len(enabled)} enabled wheel{'s' if len(enabled) != 1 else ''} — minimum 3 required)"
+                    f"3-Axis Controllable: NO (Only {len(enabled)} enabled wheel{'s' if len(enabled) != 1 else ''} — minimum 3 required)"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #7f1d1d;"
+                    f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.ERROR_SURFACE};"
                 )
                 return
-            mat = np.column_stack([w.unit_axis for w in enabled])
-            rank = int(np.linalg.matrix_rank(mat, tol=1e-10))
-            cond = float(np.linalg.cond(mat))
+            rank = metrics["rank"]
+            cond = metrics["condition_number"]
             if rank < 3:
                 self.controllability_banner.setText(
                     f"✖ 3-Axis Controllable: NO (Rank {rank}/3 — Wheel axes are linearly dependent!)"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #7f1d1d;"
+                    f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.ERROR_SURFACE};"
                 )
             elif cond > 100:
                 self.controllability_banner.setText(
-                    f"⚠ Controllable: YES (Rank 3/3, {len(enabled)} wheels) — Poor Conditioning (Cond: {cond:.1f})"
+                    f"Controllable: YES (Rank 3/3, {len(enabled)} wheels) — Poor Conditioning (Cond: {cond:.1f})"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #422006; color: #fde047; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #713f12;"
+                    f"background-color: {theme.WARNING_SURFACE}; color: {theme.STATUS_WARNING}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.WARNING_SURFACE};"
                 )
             else:
                 self.controllability_banner.setText(
                     f"✔ 3-Axis Controllable: YES (Rank 3/3, {len(enabled)} wheels, Condition: {cond:.2f})"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #047857;"
+                    f"background-color: {theme.VALID_SURFACE}; color: {theme.STATUS_VALID}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.VALID_BORDER};"
                 )
         except (TypeError, ValueError, np.linalg.LinAlgError) as exc:
+            self.authority_label.setText("Torque authority unavailable: invalid wheel axes")
             self.controllability_banner.setText(f"Invalid wheel configuration: {exc}")
             self.controllability_banner.setStyleSheet(
-                "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; "
+                f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; "
                 "border-radius: 4px; font-weight: 600; font-size: 11px; "
-                "border: 1px solid #7f1d1d;"
+                f"border: 1px solid {theme.ERROR_SURFACE};"
             )
 
     def update_sizing_data(self, metrics: typing.Optional[dict]):
@@ -217,8 +280,8 @@ class WheelPanel(QWidget):
         rec_w = peak_w * (1.0 + custom_margin)
         text = (
             f"Peak Required: Torque = {peak_t:.4f} N·m | Momentum = {peak_m:.4f} N·m·s | Speed = {peak_w:.0f} rpm\n"
-            f"Recommended (+20% margin): Torque = {peak_t*1.20:.4f} N·m | Momentum = {peak_m*1.20:.4f} N·m·s | Speed = {peak_w*1.20:.0f} rpm\n"
-            f"Recommended (+30% margin): Torque = {peak_t*1.30:.4f} N·m | Momentum = {peak_m*1.30:.4f} N·m·s | Speed = {peak_w*1.30:.0f} rpm\n"
+            f"Recommended (+20% margin): Torque = {peak_t * 1.20:.4f} N·m | Momentum = {peak_m * 1.20:.4f} N·m·s | Speed = {peak_w * 1.20:.0f} rpm\n"
+            f"Recommended (+30% margin): Torque = {peak_t * 1.30:.4f} N·m | Momentum = {peak_m * 1.30:.4f} N·m·s | Speed = {peak_w * 1.30:.0f} rpm\n"
             f"Recommended (+{self.custom_margin_spin.value():.0f}% custom): Torque = {rec_t:.4f} N·m | Momentum = {rec_m:.4f} N·m·s | Speed = {rec_w:.0f} rpm"
         )
         self.sizing_info.setText(text)
@@ -227,7 +290,14 @@ class WheelPanel(QWidget):
     def _text(value) -> QTableWidgetItem:
         return QTableWidgetItem(str(value))
 
-    def load(self, wheels: list[ReactionWheel]):
+    def load(self, wheels: list[ReactionWheel], geometry=WheelGeometry.CUSTOM, cant_angle_deg=None):
+        self.geometry = WheelGeometry(geometry)
+        self.geometry_label.setText(self.geometry.value)
+        self.cant_angle.blockSignals(True)
+        if cant_angle_deg is not None:
+            self.cant_angle.setValue(cant_angle_deg)
+        self.cant_angle.setEnabled(self.geometry == WheelGeometry.PYRAMID)
+        self.cant_angle.blockSignals(False)
         self.table.blockSignals(True)
         self.table.setRowCount(0)
         for wheel in wheels:
@@ -264,15 +334,29 @@ class WheelPanel(QWidget):
         ):
             self.table.setItem(row, column, self._text(value))
         for column, field_id in enumerate(
-            ("RW01", "RW02", "RW03", "RW04", "RW05", "RW06", "RW07", "RW08", "RW09", "RW10", "RW11", "RW12", "RW13", "RW14", "RW15")
+            (
+                "RW01",
+                "RW02",
+                "RW03",
+                "RW04",
+                "RW05",
+                "RW06",
+                "RW07",
+                "RW08",
+                "RW09",
+                "RW10",
+                "RW11",
+                "RW12",
+                "RW13",
+                "RW14",
+                "RW15",
+            )
         ):
             item = self.table.item(row, column)
             if item is not None:
                 item.setToolTip(ParameterHelpRegistry.get(field_id).short)
 
-    def value(
-        self, previous: typing.Optional[list[ReactionWheel]] = None
-    ) -> list[ReactionWheel]:
+    def value(self, previous: typing.Optional[list[ReactionWheel]] = None) -> list[ReactionWheel]:
         old = previous or []
         result = []
         for row in range(self.table.rowCount()):
@@ -308,7 +392,8 @@ class WheelPanel(QWidget):
         return result
 
     def add_wheel(self):
-        self._append(ReactionWheel(f"RW-{self.table.rowCount() + 1}", [1, 0, 0]))
+        self.load([*self.value(), ReactionWheel(f"RW-{self.table.rowCount() + 1}", [1, 0, 0])])
+        self.update_sizing_data(None)
         self.changed.emit()
 
     def duplicate_wheel(self):
@@ -318,21 +403,50 @@ class WheelPanel(QWidget):
         wheels = self.value()
         wheel = deepcopy(wheels[row])
         wheel.name += " Copy"
-        self._append(wheel)
+        self.load([*wheels, wheel])
+        self.update_sizing_data(None)
         self.changed.emit()
 
     def delete_wheel(self):
         row = self.table.currentRow()
         if row >= 0:
-            self.table.removeRow(row)
+            wheels = self.value()
+            del wheels[row]
+            self.load(wheels)
+            self.update_sizing_data(None)
             self.changed.emit()
 
     def load_orthogonal(self):
-        self.load(orthogonal_three_wheels())
+        self.load(orthogonal_three_wheels(), WheelGeometry.ORTHOGONAL)
+        self.update_sizing_data(None)
         self.changed.emit()
 
     def load_pyramid(self):
-        self.load(pyramid_four_wheels())
+        self.load(pyramid_four_wheels(self.cant_angle.value()), WheelGeometry.PYRAMID)
+        self.update_sizing_data(None)
+        self.changed.emit()
+
+    def load_tetrahedral(self):
+        self.load(tetrahedral_four_wheels(), WheelGeometry.TETRAHEDRAL)
+        self.update_sizing_data(None)
+        self.changed.emit()
+
+    def select_custom(self):
+        self.geometry = WheelGeometry.CUSTOM
+        self.geometry_label.setText("Custom: edit normalized axes; add wheels for arbitrary N >= 3")
+        self.cant_angle.setEnabled(False)
+        self.changed.emit()
+
+    def _cant_changed(self, angle):
+        if self.geometry != WheelGeometry.PYRAMID:
+            return
+        wheels = self.value()
+        updated = [
+            replace(wheel, axis=axis.axis)
+            for wheel, axis in zip(wheels, pyramid_four_wheels(angle))
+        ]
+        self.load(updated, WheelGeometry.PYRAMID)
+        self.update_sizing_data(None)
         self.changed.emit()
 
     def import_model(self):
@@ -342,8 +456,12 @@ class WheelPanel(QWidget):
         if not path:
             return
         try:
-            for model in import_wheel_models(path):
-                self._append(ReactionWheel(axis=[1, 0, 0], **model))
+            wheels = self.value()
+            wheels.extend(
+                ReactionWheel(axis=[1, 0, 0], **model) for model in import_wheel_models(path)
+            )
+            self.load(wheels)
+            self.update_sizing_data(None)
             self.changed.emit()
         except Exception as exc:  # noqa: BLE001 - GUI file boundary
             QMessageBox.critical(self, "Wheel import failed", str(exc))

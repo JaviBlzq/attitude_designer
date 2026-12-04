@@ -99,6 +99,7 @@ def window(qtbot, monkeypatch):
     monkeypatch.setattr(QMessageBox, "critical", lambda *a: QMessageBox.StandardButton.Ok)
     w = MainWindow()
     qtbot.addWidget(w)
+    w.schedule_regeneration()
     qtbot.waitUntil(lambda: w.solution_state == SolutionState.CURRENT, timeout=5000)
     return w
 

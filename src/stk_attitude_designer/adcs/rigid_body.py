@@ -10,6 +10,7 @@ def required_body_torque(
     inertia_kgm2: NDArray[np.float64],
     body_rate_deg_s: NDArray[np.float64],
     body_accel_deg_s2: NDArray[np.float64],
+    wheel_momentum_body_Nms: np.ndarray | None = None,
 ) -> NDArray[np.float64]:
     """Return ``I*omega_dot + omega x (I*omega)`` in N*m.
 
@@ -24,4 +25,9 @@ def required_body_torque(
     if accel.shape != rate.shape:
         raise ValueError("Body acceleration shape must match body rate")
     angular_momentum = rate @ inertia.T
+    if wheel_momentum_body_Nms is not None:
+        h = np.asarray(wheel_momentum_body_Nms, dtype=float)
+        if h.shape not in ((3,), rate.shape):
+            raise ValueError("Wheel momentum must be a body vector or N x 3")
+        angular_momentum += h
     return accel @ inertia.T + np.cross(rate, angular_momentum)

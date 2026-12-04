@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import csv
 import json
+from enum import Enum
 from pathlib import Path
 from typing import Any, Union
 
 import numpy as np
 
 from .wheel import GENERIC_WHEEL_LIBRARY, ReactionWheel
+
+
+class WheelGeometry(str, Enum):
+    ORTHOGONAL = "3-Wheel Orthogonal"
+    PYRAMID = "4-Wheel Pyramid"
+    TETRAHEDRAL = "4-Wheel Symmetric / Tetrahedral"
+    CUSTOM = "Custom"
 
 
 def orthogonal_three_wheels(model: str = "Generic Medium Wheel") -> list[ReactionWheel]:
@@ -39,6 +47,26 @@ def pyramid_four_wheels(
         for az in np.deg2rad([45, 135, 225, 315])
     ]
     return [ReactionWheel(f"RW-{index + 1}", axis, **spec) for index, axis in enumerate(axes)]
+
+
+def tetrahedral_four_wheels(model: str = "Generic Medium Wheel") -> list[ReactionWheel]:
+    """Axes [1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1], each divided by sqrt(3).
+
+    Their sum is zero and A A.T = (4/3) I. Positive motor torque acts along
+    these signed axes; body reaction torque has the opposite sign.
+    """
+    return custom_wheels([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], model)
+
+
+def custom_wheels(axes, model: str = "Generic Medium Wheel") -> list[ReactionWheel]:
+    """Build N >= 3 normalized body-frame axes; rank loss remains diagnostic."""
+    vectors = np.asarray(axes, dtype=float)
+    if vectors.ndim != 2 or vectors.shape[1] != 3 or len(vectors) < 3:
+        raise ValueError("Custom geometry requires N >= 3 body-axis vectors")
+    return [
+        ReactionWheel(f"RW-{i + 1}", axis.tolist(), **GENERIC_WHEEL_LIBRARY[model])
+        for i, axis in enumerate(vectors)
+    ]
 
 
 def import_wheel_models(path: Union[str, Path]) -> list[dict[str, Any]]:
