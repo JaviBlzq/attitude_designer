@@ -1,12 +1,12 @@
-# STK Attitude Designer — Open-Source Satellite AOCS & Mission Analysis Simulator (v4-dev)
+# Satellite AOCS & Attitude Designer — Open-Source Mission Analysis Simulator (v4-dev)
 
 > **100% Open Source (MIT License)** — Built for Senior Mission Analysts, AOCS Engineers, CubeSat/SmallSat teams, and Aerospace Researchers. Contributions, extensions, and community-driven mission plugins are welcome.
 
-A native desktop engineering application for designing, simulating, visualizing, and exporting spacecraft attitude trajectories, orbital mission geometry, and closed-loop 6-DOF ADCS/AOCS performance.
+A native desktop engineering application for designing, simulating, visualizing, and analyzing spacecraft attitude trajectories, orbital mission geometry, and closed-loop 6-DOF ADCS/AOCS performance.
 
-Build complex single-axis and multi-axis attitude profiles (Holds, Slews, Repeating Scans, Forward Motion Compensation, Target/Sun Pointing), propagate orbits (Keplerian, SGP4, J2 Secular & Numerical RK45), evaluate orbit-coupled space environment & physics disturbances, run closed-loop 6-DOF simulations (Sensors, MEKF, Reaction Wheels, Magnetorquers, RCS, ECSS Mode State Machine), inspect synchronized 2D WGS84 ground tracks and 3D spacecraft orientation, and export Ansys STK 13 precomputed attitude (`.a`) files and CSV/JSON engineering reports.
+> **Origin & Evolution:** This project originally started as a utility to design attitude profiles and export precomputed `.a` files for Ansys STK. While full STK 13 `.a` export remains supported for interoperability, the project has outgrown that initial scope and evolved into a standalone, open-source satellite AOCS and mission-analysis simulator. STK is **not** required.
 
-STK is **not** required to design, simulate, visualize, validate, or export attitude files.
+Build complex single-axis and multi-axis attitude profiles (Holds, Slews, Repeating Scans, Forward Motion Compensation, Target/Sun Pointing), propagate orbits (Keplerian, SGP4, J2 Secular & Numerical RK45), evaluate orbit-coupled space environment & physics disturbances, run closed-loop 6-DOF simulations (Sensors, MEKF, Reaction Wheels, Magnetorquers, RCS, ECSS Mode State Machine), inspect synchronized 2D WGS84 ground tracks and 3D spacecraft orientation, and export CSV/JSON engineering reports alongside STK 13 `.a` trajectories.
 
 ---
 
