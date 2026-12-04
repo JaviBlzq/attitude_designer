@@ -83,6 +83,32 @@ def actuator_events(
                 )
                 events.append(event)
                 violations.append(event)
+    for j, wheel in enumerate(wheels):
+        limit = wheel.minimum_speed_rpm
+        if not wheel.enabled or limit is None or limit <= 0:
+            continue
+        speed = wheel_speed_rpm[:, j]
+        inside = np.abs(speed) <= limit
+        for i in range(len(speed)):
+            entered = inside[i] and (i == 0 or not inside[i - 1])
+            crossed = i > 0 and not inside[i - 1] and speed[i] * speed[i - 1] < 0
+            if entered or crossed:
+                entry = time_s[i]
+                if i:
+                    boundary = np.copysign(limit, speed[i - 1])
+                    fraction = (boundary - speed[i - 1]) / (speed[i] - speed[i - 1])
+                    entry = time_s[i - 1] + fraction * (time_s[i] - time_s[i - 1])
+                events.append(
+                    AdcsEvent(
+                        AdcsEventType.WHEEL_SPEED_LIMIT_APPROACH,
+                        float(entry),
+                        f"{wheel.name} enters low-speed stiction band",
+                        Severity.WARNING,
+                        wheel.name,
+                        float(limit if i else abs(speed[i])),
+                        limit,
+                    )
+                )
     return tuple(sorted(events, key=lambda e: e.time_s)), tuple(violations)
 
 

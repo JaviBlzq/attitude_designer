@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..domain.mission import MissionSolution
+from . import theme
 
 
 def split_track_at_antimeridian(
@@ -139,32 +140,32 @@ class GroundTrackMapWidget(QWidget):
         self.empty_state.setObjectName("groundMapEmptyState")
         self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_state.setStyleSheet(
-            "background:#131c2a; color:#cbd5e1; border:1px solid #334155; padding:10px;"
+            f"background:{theme.CANVAS_SURFACE}; color:{theme.TEXT_SECONDARY}; border:1px solid {theme.SURFACE_2}; padding:10px;"
         )
         root.addWidget(self.empty_state)
 
-        self.figure = Figure(facecolor="#0a0d14", tight_layout=True)
+        self.figure = Figure(facecolor=theme.CANVAS_SURFACE, tight_layout=True)
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.axes = self.figure.add_subplot(111)
         root.addWidget(self.canvas, 1)
         self._style_axes()
         self._load_coastlines()
 
-        self.past_collection = LineCollection([], colors="#0284c7", linewidths=1.5, alpha=0.8)
+        self.past_collection = LineCollection([], colors=theme.ACCENT_PRIMARY, linewidths=1.5, alpha=0.8)
         self.future_collection = LineCollection(
-            [], colors="#0284c7", linewidths=1.2, alpha=0.35, linestyles="dashed"
+            [], colors=theme.ACCENT_PRIMARY, linewidths=1.2, alpha=0.35, linestyles="dashed"
         )
         self.footprint_collection = PolyCollection(
-            [], edgecolors="#10b981", facecolors="#10b98140", linewidths=2.0
+            [], edgecolors=theme.VALID_BORDER, facecolors=f"{theme.STATUS_VALID}40", linewidths=2.0
         )
-        self.trail_collection = PolyCollection([], edgecolors="none", facecolors="#0ea5e926")
+        self.trail_collection = PolyCollection([], edgecolors="none", facecolors=f"{theme.ACCENT_LIGHT}26")
         self.axes.add_collection(self.past_collection)
         self.axes.add_collection(self.future_collection)
         self.axes.add_collection(self.trail_collection)
         self.axes.add_collection(self.footprint_collection)
-        (self.satellite_marker,) = self.axes.plot([], [], "o", color="#facc15", markersize=6)
-        (self.course_line,) = self.axes.plot([], [], color="#facc15", linewidth=1.3)
-        (self.boresight_marker,) = self.axes.plot([], [], "+", color="#34d399", markersize=9)
+        (self.satellite_marker,) = self.axes.plot([], [], "o", color=theme.COLOR_LIMIT, markersize=6)
+        (self.course_line,) = self.axes.plot([], [], color=theme.COLOR_LIMIT, linewidth=1.3)
+        (self.boresight_marker,) = self.axes.plot([], [], "+", color=theme.STATUS_VALID, markersize=9)
 
         self.fit_orbit_button.clicked.connect(self.fit_orbit)
         self.fit_footprint_button.clicked.connect(self.fit_footprint)
@@ -177,16 +178,16 @@ class GroundTrackMapWidget(QWidget):
         self.set_advanced_mode(False)
 
     def _style_axes(self):
-        self.axes.set_facecolor("#0a0d14")
+        self.axes.set_facecolor(theme.CANVAS_SURFACE)
         self.axes.set_xlim(-180.0, 180.0)
         self.axes.set_ylim(-90.0, 90.0)
-        self.axes.set_xlabel("Longitude [deg]", color="#94a3b8")
-        self.axes.set_ylabel("Latitude [deg]", color="#94a3b8")
-        self.axes.tick_params(colors="#94a3b8", labelsize=8)
+        self.axes.set_xlabel("Longitude [deg]", color=theme.TEXT_SECONDARY)
+        self.axes.set_ylabel("Latitude [deg]", color=theme.TEXT_SECONDARY)
+        self.axes.tick_params(colors=theme.TEXT_SECONDARY, labelsize=8)
         self.axes.set_xticks(np.arange(-180, 181, 30))
         self.axes.set_yticks(np.arange(-90, 91, 30))
-        self.axes.grid(True, color="#1e293b", alpha=0.5, linestyle="--", linewidth=0.5)
-        self.axes.axhline(0.0, color="#475569", linewidth=1.0)
+        self.axes.grid(True, color=theme.SURFACE_1, alpha=0.5, linestyle="--", linewidth=0.5)
+        self.axes.axhline(0.0, color=theme.SURFACE_3, linewidth=1.0)
 
     @staticmethod
     def coastline_path() -> Path:
@@ -210,7 +211,7 @@ class GroundTrackMapWidget(QWidget):
             np.column_stack((lons[a:b], lats[a:b])) for a, b in zip(starts, ends)
         ]
         coastlines = LineCollection(
-            self.coastline_segments, colors="#334155", linewidths=0.8, alpha=0.85, zorder=0
+            self.coastline_segments, colors=theme.SURFACE_2, linewidths=0.8, alpha=0.85, zorder=0
         )
         self.axes.add_collection(coastlines)
 

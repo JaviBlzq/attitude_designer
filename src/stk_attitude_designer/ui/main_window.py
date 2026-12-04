@@ -48,6 +48,7 @@ from ..stk import (
     write_mission_attitude_file,
 )
 from ..viewer import PlaybackController
+from . import theme
 from .export_dialog import PreExportDialog
 from .form_edits import merge_form_edits
 from .mission_presentation import MissionPresentationModel
@@ -122,6 +123,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("STK Attitude Designer")
         self.resize(1520, 920)
+        self.setPalette(theme.engineering_palette())
         self.setStyleSheet(APP_STYLESHEET)
 
         self.project = project or Project(
@@ -595,14 +597,14 @@ class MainWindow(QMainWindow):
             warnings += len(self.adcs_solution.warnings)
 
         if errors:
-            text = f"CURRENT | ✕ {errors} Violation(s), {warnings} Warning(s)"
-            style = "QPushButton#statusBadge { background-color: #450a0a; color: #fca5a5; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #ef4444; }"
+            text = f"CURRENT | {errors} Violation(s), {warnings} Warning(s)"
+            style = f"QPushButton#statusBadge {{ background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid {theme.ERROR_BORDER}; }}"
         elif warnings:
-            text = f"CURRENT | ⚠ {warnings} Warning(s)"
-            style = "QPushButton#statusBadge { background-color: #451a03; color: #fde68a; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #f59e0b; }"
+            text = f"CURRENT | {warnings} Warning(s)"
+            style = f"QPushButton#statusBadge {{ background-color: {theme.WARNING_SURFACE}; color: {theme.STATUS_WARNING}; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid {theme.WARNING_BORDER}; }}"
         else:
-            text = "CURRENT | ✓ ALL CONSTRAINTS VALID"
-            style = "QPushButton#statusBadge { background-color: #064e3b; color: #6ee7b7; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid #10b981; }"
+            text = "CURRENT | ALL CONSTRAINTS VALID"
+            style = f"QPushButton#statusBadge {{ background-color: {theme.VALID_SURFACE}; color: {theme.STATUS_VALID}; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 4px; border: 1px solid {theme.VALID_BORDER}; }}"
 
         self.status_button.setText(text)
         self.status_button.setStyleSheet(style)
@@ -612,7 +614,7 @@ class MainWindow(QMainWindow):
             + (" · validation failed" if errors else " · warnings present" if warnings else "")
         )
         self.result_state_banner.setStyleSheet(
-            "background:#052e16; color:#86efac; padding:5px 9px; border:1px solid #166534;"
+            f"background:{theme.VALID_SURFACE}; color:{theme.STATUS_VALID}; padding:5px 9px; border:1px solid {theme.VALID_BORDER};"
         )
         self.plots.setEnabled(True)
         self.map_view.setEnabled(True)
@@ -629,19 +631,19 @@ class MainWindow(QMainWindow):
         stale = self.solution is not None and state != SolutionState.CURRENT
         outdated = state != SolutionState.CURRENT
         if state == SolutionState.CALCULATING:
-            badge, color, border = "CALCULATING", "#cbd5e1", "#475569"
+            badge, color, border = "CALCULATING", theme.TEXT_SECONDARY, theme.SURFACE_3
         elif state == SolutionState.ERROR:
-            badge, color, border = "✕ Invalid / calculation error", "#fca5a5", "#ef4444"
+            badge, color, border = "Invalid / calculation error", theme.STATUS_ERROR, theme.ERROR_BORDER
         elif state == SolutionState.STALE:
-            badge, color, border = "STALE — mission inputs changed", "#fde68a", "#f59e0b"
+            badge, color, border = "STALE — mission inputs changed", theme.STATUS_WARNING, theme.WARNING_BORDER
         elif state == SolutionState.NO_SOLUTION:
-            badge, color, border = "NO SOLUTION", "#cbd5e1", "#475569"
+            badge, color, border = "NO SOLUTION", theme.TEXT_SECONDARY, theme.SURFACE_3
         else:
-            badge, color, border = "Current", "#86efac", "#10b981"
+            badge, color, border = "Current", theme.STATUS_VALID, theme.VALID_BORDER
         self.status_button.setText(badge)
         self.status_button.setToolTip(details or message)
         self.status_button.setStyleSheet(
-            "QPushButton#statusBadge { background-color: #1e293b; color: "
+            f"QPushButton#statusBadge {{ background-color: {theme.SURFACE_1}; color: "
             f"{color}; font-weight: bold; font-size: 11px; padding: 4px 12px; "
             f"border-radius: 4px; border: 1px solid {border}; }}"
         )
@@ -649,9 +651,9 @@ class MainWindow(QMainWindow):
             message + (" Previous curves are shown dimmed." if stale else "")
         )
         self.result_state_banner.setStyleSheet(
-            "background:#422006; color:#fde68a; padding:5px 9px; border:1px solid #a16207;"
+            f"background:{theme.WARNING_SURFACE}; color:{theme.STATUS_WARNING}; padding:5px 9px; border:1px solid {theme.WARNING_BORDER};"
             if stale or state == SolutionState.ERROR
-            else "background:#1e293b; color:#cbd5e1; padding:5px 9px; border:1px solid #475569;"
+            else f"background:{theme.SURFACE_1}; color:{theme.TEXT_SECONDARY}; padding:5px 9px; border:1px solid {theme.SURFACE_3};"
         )
         # View-only interactions remain available for stale results and never
         # trigger a solve.  The banner/status badge communicates validity.

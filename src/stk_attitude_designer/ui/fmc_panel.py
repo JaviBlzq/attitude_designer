@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..domain.fmc import FMCConfig, FMCMode
 from ..domain.project import Project
+from . import theme
 from .mission_presentation import MissionPresentationModel, StatusBadge
 from .parameter_help import bind_parameter_help
 
@@ -226,13 +227,13 @@ class FMCPanel(QGroupBox):
     def _style_badge(label: QLabel, prefix: str, badge: StatusBadge) -> None:
         label.setText(f"{prefix} {badge.text}")
         label.setStyleSheet(
-            f"background:{badge.color}; color:#ffffff; padding:2px 5px; border-radius:3px;"
+            f"background:{badge.color}; color:{theme.TEXT_PRIMARY}; padding:2px 5px; border-radius:3px;"
         )
 
     def set_presentation(self, model: Optional[MissionPresentationModel]) -> None:
         if model is None:
             self.diagnostics.setText("Nominal: — | Desired: — | Achieved: — | Residual: —")
-            badges = (StatusBadge("N/A", "#64748b"),) * 3
+            badges = (StatusBadge("N/A", theme.TEXT_MUTED),) * 3
             self.limiting_constraint.setText("Limiting constraint: —")
         else:
             self.diagnostics.setText(

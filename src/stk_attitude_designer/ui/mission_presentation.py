@@ -9,6 +9,7 @@ import numpy as np
 
 from ..domain.fmc import GeometryFeasibility
 from ..domain.mission import MissionSolution
+from . import theme
 
 
 @dataclass(frozen=True)
@@ -20,10 +21,10 @@ class StatusBadge:
 
 
 _BADGE_COLORS = {
-    GeometryFeasibility.PASS: "#10b981",
-    GeometryFeasibility.WARNING: "#f59e0b",
-    GeometryFeasibility.FAIL: "#ef4444",
-    None: "#64748b",
+    GeometryFeasibility.PASS: theme.VALID_BORDER,
+    GeometryFeasibility.WARNING: theme.WARNING_BORDER,
+    GeometryFeasibility.FAIL: theme.ERROR_BORDER,
+    None: theme.TEXT_MUTED,
 }
 
 

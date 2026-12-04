@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..adcs.config import AnalysisFidelity
 from ..viewer import AttitudeViewer
+from . import theme
 from .adcs_panel import AdcsPanel
 from .analysis_overview import AnalysisOverview
 from .fmc_panel import FMCPanel
@@ -44,15 +45,16 @@ from .workflow_navigation import DEFAULT_ENTRIES, LegacyTabFacade, WorkflowNavig
 class WorkflowStack(QStackedWidget):
     """A stack whose hidden engineering pages cannot dictate window size."""
 
-    def sizeHint(self) -> QSize:  # noqa: N802 - Qt virtual
+    def sizeHint(self) -> QSize:
         return QSize(960, 640)
 
-    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt virtual
+    def minimumSizeHint(self) -> QSize:
         return QSize(520, 360)
 
 
 def _scroll_page(title: str, *widgets: QWidget) -> QWidget:
     contents = QWidget()
+    contents.setProperty("workflowPage", True)
     contents.setMaximumWidth(820)
     body = QVBoxLayout(contents)
     body.setContentsMargins(18, 10, 18, 18)
@@ -141,7 +143,7 @@ def build_workflow_ui(window) -> None:
     attitude_layout.setContentsMargins(8, 6, 8, 8)
     timeline_header = QHBoxLayout()
     window.program_mode_label = QLabel("Sequential Attitude Program")
-    window.program_mode_label.setStyleSheet("font-weight:600; color:#cbd5e1;")
+    window.program_mode_label.setStyleSheet(f"font-weight:600; color:{theme.TEXT_SECONDARY};")
     timeline_header.addWidget(window.program_mode_label)
     timeline_header.addStretch()
     window.timeline_zoom_out = QPushButton("−")
@@ -278,12 +280,12 @@ def build_workflow_ui(window) -> None:
     playback_layout = QHBoxLayout(window.playback_bar)
     playback_layout.setContentsMargins(6, 3, 6, 3)
     playback_layout.setSpacing(5)
-    window.start_btn = QPushButton("|◀")
-    window.step_back_btn = QPushButton("◀")
-    window.play_btn = QPushButton("▶")
-    window.pause_btn = QPushButton("Ⅱ")
-    window.step_fwd_btn = QPushButton("▶")
-    window.stop_btn = QPushButton("■")
+    window.start_btn = QPushButton("Start")
+    window.step_back_btn = QPushButton("Step back")
+    window.play_btn = QPushButton("Play")
+    window.pause_btn = QPushButton("Pause")
+    window.step_fwd_btn = QPushButton("Step forward")
+    window.stop_btn = QPushButton("Stop")
     for button in (
         window.start_btn,
         window.step_back_btn,
@@ -292,13 +294,12 @@ def build_workflow_ui(window) -> None:
         window.step_fwd_btn,
         window.stop_btn,
     ):
-        button.setMaximumWidth(38)
         playback_layout.addWidget(button)
     window.slider = QSlider(Qt.Orientation.Horizontal)
     window.slider.setRange(0, 10000)
     playback_layout.addWidget(window.slider, 1)
     window.time_label = QLabel("MET 0.00 s / 120.00 s")
-    window.time_label.setStyleSheet("font-family:monospace; min-width:145px;")
+    window.time_label.setStyleSheet("font-family:Consolas, monospace; min-width:145px;")
     playback_layout.addWidget(window.time_label)
     window.speed = QComboBox()
     window.speed.addItems(["0.25x", "0.5x", "1x", "2x", "4x"])
@@ -362,13 +363,14 @@ def build_workflow_ui(window) -> None:
     window.status_button.setObjectName("statusBadge")
     window.status_button.clicked.connect(window._show_status)
     window.mission_telemetry = QLabel("MET — | UTC —")
-    window.mission_telemetry.setStyleSheet("font-family:monospace; color:#94a3b8;")
+    window.mission_telemetry.setStyleSheet(f"font-family:Consolas, monospace; color:{theme.TEXT_SECONDARY};")
     status_layout.addWidget(window.calculation_spinner)
     status_layout.addWidget(window.status_button)
     status_layout.addStretch()
     status_layout.addWidget(window.mission_telemetry)
 
     root = QWidget()
+    root.setObjectName("workflowRoot")
     layout = QVBoxLayout(root)
     layout.setContentsMargins(4, 4, 4, 4)
     layout.setSpacing(3)

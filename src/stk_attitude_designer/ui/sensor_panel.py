@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from ..domain.project import Project
 from ..domain.sensor import SensorDefinition, SensorGeometryType
+from . import theme
 from .mission_presentation import MissionPresentationModel
 from .parameter_help import bind_parameter_help
 
@@ -77,7 +78,7 @@ class SensorPanel(QGroupBox):
         root.addLayout(form)
 
         self.swath_label = QLabel("Swath: — | Along-track: —")
-        self.swath_label.setStyleSheet("color:#34d399; font-weight:600;")
+        self.swath_label.setStyleSheet(f"color:{theme.STATUS_VALID}; font-weight:600;")
         root.addWidget(self.swath_label)
 
         bind_parameter_help(self.rectangular_radio, "SEN01")

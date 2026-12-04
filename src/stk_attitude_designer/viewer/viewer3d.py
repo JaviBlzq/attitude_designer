@@ -23,6 +23,7 @@ from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution
 from ..geometry.wgs84 import WGS84_A, WGS84_B
 from ..stk.conventions import StkConventions
+from ..ui import theme
 from .model_loader import load_model
 
 
@@ -95,7 +96,7 @@ class AttitudeViewer(QWidget):
         cam_bar.setSpacing(3)
 
         lbl_cam = QLabel("Camera:")
-        lbl_cam.setStyleSheet("font-weight: 600; color: #94a3b8; font-size: 10px;")
+        lbl_cam.setStyleSheet(f"font-weight: 600; color: {theme.TEXT_SECONDARY}; font-size: 10px;")
         cam_bar.addWidget(lbl_cam)
 
         self.btn_iso = QPushButton("Earth Overview")
@@ -157,7 +158,7 @@ class AttitudeViewer(QWidget):
         vec_bar.setSpacing(3)
 
         lbl_vec = QLabel("Vectors:")
-        lbl_vec.setStyleSheet("font-weight: 600; color: #94a3b8; font-size: 10px;")
+        lbl_vec.setStyleSheet(f"font-weight: 600; color: {theme.TEXT_SECONDARY}; font-size: 10px;")
         vec_bar.addWidget(lbl_vec)
 
         self.btn_toggle_body = QPushButton("Body")
@@ -203,7 +204,7 @@ class AttitudeViewer(QWidget):
 
         vec_bar.addSpacing(6)
         lbl_scale = QLabel("Scale:")
-        lbl_scale.setStyleSheet("color: #94a3b8; font-size: 10px;")
+        lbl_scale.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; font-size: 10px;")
         vec_bar.addWidget(lbl_scale)
         self.spin_scale = QDoubleSpinBox()
         self.spin_scale.setRange(0.4, 3.0)
@@ -244,8 +245,8 @@ class AttitudeViewer(QWidget):
         # Telemetry HUD
         self.overlay = QLabel("No attitude solution loaded")
         self.overlay.setStyleSheet(
-            "background-color: #090d16; color: #e2e8f0; padding: 5px 8px; font-family: Consolas, monospace; "
-            "border: 1px solid #1e293b; border-radius: 4px; font-size: 10px;"
+            f"background-color: {theme.CANVAS_SURFACE}; color: {theme.TEXT_PRIMARY}; padding: 5px 8px; font-family: Consolas, monospace; "
+            f"border: 1px solid {theme.SURFACE_1}; border-radius: 4px; font-size: 10px;"
         )
 
         if os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen":
@@ -266,8 +267,8 @@ class AttitudeViewer(QWidget):
             layout.addWidget(self._plotter.interactor, 1)
             layout.addWidget(self.overlay)
 
-            self._plotter.set_background("#090d16")
-            self._plotter.show_grid(color="#334155")
+            self._plotter.set_background(theme.CANVAS_SURFACE)
+            self._plotter.show_grid(color=theme.SURFACE_2)
             self._ref_axes = self._plotter.add_axes(line_width=2)
 
             mesh, _ = load_model("", self.geometry)
@@ -309,19 +310,19 @@ class AttitudeViewer(QWidget):
 
         # 1. Boresight vector (slender golden arrow)
         arrow_bs = make_slender_arrow(direction=(0, 0, 1), scale=2.0)
-        self._boresight_actor = self._plotter.add_mesh(arrow_bs, color="#fbbf24", opacity=0.9)
+        self._boresight_actor = self._plotter.add_mesh(arrow_bs, color=theme.COLOR_LIMIT, opacity=0.9)
         self._boresight_actor.SetVisibility(self.btn_toggle_boresight.isChecked())
 
         # 2. Nadir vector (slender cyan arrow along +Z reference)
         arrow_nadir = make_slender_arrow(direction=(0, 0, 1), scale=1.9)
-        self._nadir_actor = self._plotter.add_mesh(arrow_nadir, color="#06b6d4", opacity=0.7)
+        self._nadir_actor = self._plotter.add_mesh(arrow_nadir, color=theme.ACCENT_LIGHT, opacity=0.7)
         self._nadir_actor.SetVisibility(self.btn_toggle_nadir.isChecked())
 
         # 3. Slender Body Axes (+X: Red, +Y: Green, +Z: Blue)
         for direction, color in (
-            ((1, 0, 0), "#ef4444"),
-            ((0, 1, 0), "#22c55e"),
-            ((0, 0, 1), "#3b82f6"),
+            ((1, 0, 0), theme.ERROR_BORDER),
+            ((0, 1, 0), theme.COLOR_PITCH),
+            ((0, 0, 1), theme.COLOR_YAW),
         ):
             axis_mesh = make_slender_arrow(direction=direction, scale=1.5)
             actor = self._plotter.add_mesh(axis_mesh, color=color, opacity=0.95)
@@ -330,9 +331,9 @@ class AttitudeViewer(QWidget):
 
         # 4. VVLH Reference Triad (subtle semi-transparent triad fixed at origin)
         for direction, color in (
-            ((1, 0, 0), "#fca5a5"),
-            ((0, 1, 0), "#86efac"),
-            ((0, 0, 1), "#7dd3fc"),
+            ((1, 0, 0), theme.STATUS_ERROR),
+            ((0, 1, 0), theme.STATUS_VALID),
+            ((0, 0, 1), theme.COLOR_YAW),
         ):
             vvlh_mesh = make_slender_arrow(
                 direction=direction,
@@ -479,7 +480,7 @@ class AttitudeViewer(QWidget):
         self._add_earth_grid(pv)
         orbit_points = np.asarray(mission.orbit.r_ecef_m, dtype=float) / 1000.0
         self._orbit_actor = self._plotter.add_mesh(
-            pv.lines_from_points(orbit_points), color="#0284c7", line_width=2
+            pv.lines_from_points(orbit_points), color=theme.ACCENT_PRIMARY, line_width=2
         )
         self._add_coastline_drape(pv)
         if mission.mission_geometry is not None:
@@ -498,20 +499,20 @@ class AttitudeViewer(QWidget):
             self.frustum_points = self.frustum_polydata.points
             self._frustum_actor = self._plotter.add_mesh(
                 self.frustum_polydata,
-                color="#0284c7",
+                color=theme.ACCENT_PRIMARY,
                 opacity=0.20,
                 show_edges=True,
-                edge_color="#38bdf8",
+                edge_color=theme.ACCENT_LIGHT,
             )
             footprint_faces = np.r_[count, np.arange(count)]
             self.footprint_polydata = pv.PolyData(np.zeros((count, 3)), footprint_faces)
             self.footprint_points = self.footprint_polydata.points
             self._footprint_actor = self._plotter.add_mesh(
                 self.footprint_polydata,
-                color="#10b981",
+                color=theme.VALID_BORDER,
                 opacity=0.30,
                 show_edges=True,
-                edge_color="#10b981",
+                edge_color=theme.VALID_BORDER,
             )
         for layer, button in self.layer_buttons.items():
             self.set_layer_visible(layer, button.isChecked())
@@ -532,7 +533,7 @@ class AttitudeViewer(QWidget):
             )
             actor = self._plotter.add_mesh(
                 pv.lines_from_points(points),
-                color="#38bdf8" if latitude == 0 else "#1e293b",
+                color=theme.ACCENT_LIGHT if latitude == 0 else theme.SURFACE_1,
                 line_width=2 if latitude == 0 else 1,
             )
             self._earth_grid_actors.append(actor)
@@ -547,7 +548,7 @@ class AttitudeViewer(QWidget):
                 )
             )
             self._earth_grid_actors.append(
-                self._plotter.add_mesh(pv.lines_from_points(points), color="#1e293b", line_width=1)
+                self._plotter.add_mesh(pv.lines_from_points(points), color=theme.SURFACE_1, line_width=1)
             )
 
     def _add_coastline_drape(self, pv) -> None:
@@ -580,7 +581,7 @@ class AttitudeViewer(QWidget):
             combined = pieces[0]
             for piece in pieces[1:]:
                 combined = combined.merge(piece)
-            self._coastline_actor = self._plotter.add_mesh(combined, color="#334155", line_width=1)
+            self._coastline_actor = self._plotter.add_mesh(combined, color=theme.SURFACE_2, line_width=1)
 
     @staticmethod
     def _vtk_matrix(values: np.ndarray):
@@ -744,7 +745,7 @@ class AttitudeViewer(QWidget):
                 tip_length=0.12,
                 tip_radius=0.028,
             )
-            actor = self._plotter.add_mesh(arrow, color="#c084fc", opacity=0.75)
+            actor = self._plotter.add_mesh(arrow, color=theme.COLOR_AUXILIARY, opacity=0.75)
             actor.SetVisibility(self.btn_toggle_wheels.isChecked())
             self._wheel_axes.append(actor)
         self._update_actor_transforms(self._last_attitude)
@@ -852,7 +853,7 @@ class AttitudeViewer(QWidget):
             return
         self._grid_visible = not self._grid_visible
         if self._grid_visible:
-            self._plotter.show_grid(color="#334155")
+            self._plotter.show_grid(color=theme.SURFACE_2)
         else:
             self._plotter.remove_bounds_axes()
         self._plotter.render()

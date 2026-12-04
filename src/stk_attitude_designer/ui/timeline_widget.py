@@ -13,6 +13,7 @@ from ..domain.maneuvers import CustomManeuver, HoldManeuver, ScanManeuver, SlewM
 from ..domain.project import Project
 from ..engine.overlap import AxisInterval, find_overlaps
 from ..engine.timeline import maneuver_active_duration
+from . import theme
 from .theme import (
     COLOR_PITCH,
     COLOR_ROLL,
@@ -137,7 +138,7 @@ class TimelineWidget(QWidget):
             ("Roll", COLOR_ROLL, 16.0),
             ("Pitch", COLOR_PITCH, 34.0),
             ("Yaw", COLOR_YAW, 52.0),
-            ("FMC", "#06b6d4", 70.0),
+            ("FMC", theme.ACCENT_LIGHT, 70.0),
         ]
 
         # Channel labels & horizontal lanes
@@ -230,7 +231,7 @@ class TimelineWidget(QWidget):
             rect = QRectF(x0, y + 1.0, bw, lane_height - 2.0)
             painter.setPen(
                 QPen(
-                    QColor("#f8fafc")
+                    QColor(theme.TEXT_PRIMARY)
                     if maneuver_id == self.selected_id
                     else QColor(col).lighter(120),
                     2 if maneuver_id == self.selected_id else 1,
@@ -245,7 +246,7 @@ class TimelineWidget(QWidget):
             painter.drawRoundedRect(rect, 2.0, 2.0)
             self._hit_rects.append((rect.adjusted(-2, -2, 2, 2), maneuver_id))
             if bw > 42:
-                painter.setPen(QColor("#f8fafc"))
+                painter.setPen(QColor(theme.TEXT_PRIMARY))
                 painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
                 painter.drawText(
                     rect.adjusted(3, 0, -2, 0),
@@ -260,8 +261,8 @@ class TimelineWidget(QWidget):
                 continue
             x0 = left + ((max(s0, self.view_start_s) - self.view_start_s) / view_span) * width
             x1 = left + ((min(s1, self.view_end_s) - self.view_start_s) / view_span) * width
-            painter.setPen(QPen(QColor("#ef4444"), 1))
-            painter.setBrush(QBrush(QColor("#ef4444"), Qt.BrushStyle.DiagCrossPattern))
+            painter.setPen(QPen(QColor(theme.ERROR_BORDER), 1))
+            painter.setBrush(QBrush(QColor(theme.ERROR_BORDER), Qt.BrushStyle.DiagCrossPattern))
             painter.drawRect(QRectF(x0, y, max(x1 - x0, 2.0), lane_height))
 
         # FMC is an independent pointing overlay, not a Pitch maneuver block.
@@ -278,12 +279,12 @@ class TimelineWidget(QWidget):
             x0 = left + (start - self.view_start_s) / view_span * width
             x1 = left + (end - self.view_start_s) / view_span * width
             rect = QRectF(x0, 71.0, max(x1 - x0, 2.0), lane_height - 2.0)
-            painter.setPen(QPen(QColor("#22d3ee"), 1))
-            painter.setBrush(QColor("#0891b2"))
+            painter.setPen(QPen(QColor(theme.ACCENT_LIGHT), 1))
+            painter.setBrush(QColor(theme.ACCENT_PRIMARY))
             painter.drawRoundedRect(rect, 2.0, 2.0)
             ramp = min(fmc.transition_time_s, max(0.0, (end - start) / 2.0))
             ramp_width = ramp / view_span * width
-            painter.setBrush(QBrush(QColor("#67e8f9"), Qt.BrushStyle.BDiagPattern))
+            painter.setBrush(QBrush(QColor(theme.ACCENT_LIGHT), Qt.BrushStyle.BDiagPattern))
             painter.drawRect(QRectF(x0, 71.0, ramp_width, lane_height - 2.0))
             painter.drawRect(QRectF(max(x0, x1 - ramp_width), 71.0, ramp_width, lane_height - 2.0))
             if rect.width() > 60:
@@ -292,7 +293,7 @@ class TimelineWidget(QWidget):
                     if fmc.mode == FMCMode.GROUND_LOCK
                     else f"SLOWDOWN {100.0 * fmc.slowdown_factor:.0f}%"
                 )
-                painter.setPen(QColor("#ecfeff"))
+                painter.setPen(QColor(theme.TEXT_PRIMARY))
                 painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
 
         # Time ticks (0s, Mid, End)
@@ -308,7 +309,7 @@ class TimelineWidget(QWidget):
 
         # Synchronized current time cursor
         cx = left + ((self.current_time_s - self.view_start_s) / view_span) * width
-        cursor_color = QColor("#f8fafc")
+        cursor_color = QColor(theme.TEXT_PRIMARY)
         painter.setPen(QPen(cursor_color, 1.5))
         if self.view_start_s <= self.current_time_s <= self.view_end_s:
             painter.drawLine(QPointF(cx, 8.0), QPointF(cx, 90.0))

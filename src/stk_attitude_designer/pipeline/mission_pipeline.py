@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Optional
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from ..adcs.analysis import analyze_adcs
+from ..adcs.analysis import analyze_adcs, mission_adcs_context
 from ..adcs.config import AnalysisFidelity
 from ..adcs.feasibility import analyze_project_fmc
 from ..domain.fmc import FMCConfig, FMCMode
@@ -27,8 +26,27 @@ from ..domain.project import Project
 from ..domain.solution import Severity
 from ..engine.timeline import generate_solution
 from ..orbit import KeplerianPropagator, SGP4Propagator
+from ..orbit.j2_propagator import J2Propagator
 from ..orbit.sgp4_propagator import SGP4PropagationError, TLEValidationError
 from ..pointing import FMCLaw, ProgrammedAttitudeLaw
+
+
+class MissionAnalysisSolution(MissionSolution):
+    @property
+    def closed_loop(self):
+        return self.adcs.closed_loop if self.adcs else None
+
+    @property
+    def power_soc(self):
+        return self.adcs.power_soc if self.adcs else None
+
+    @property
+    def keepout(self):
+        return self.adcs.keepout if self.adcs else None
+
+    @property
+    def environment_series(self):
+        return self.adcs.environment_series if self.adcs else ()
 
 
 def _configuration_digest(data: dict[str, object]) -> str:
@@ -44,7 +62,7 @@ def _severity(value) -> MissionEventSeverity:
     return MissionEventSeverity.INFO
 
 
-def _sample_index(time_s, event_time) -> Optional[int]:
+def _sample_index(time_s, event_time) -> int | None:
     if event_time is None or len(time_s) == 0:
         return None
     matches = np.flatnonzero(np.isclose(time_s, event_time, atol=1e-10, rtol=0))
@@ -55,7 +73,7 @@ class MissionPipeline:
     """One-use orchestrator; every stage is evaluated at most once per request."""
 
     def __init__(
-        self, project: Project, request_context: Optional[MissionRequestContext] = None
+        self, project: Project, request_context: MissionRequestContext | None = None
     ) -> None:
         raw_project = project.to_dict()
         self.project = Project.from_dict(raw_project)
@@ -86,7 +104,7 @@ class MissionPipeline:
             return self._error("INVALID_ATTITUDE_PROGRAM", str(exc), MissionEventDomain.ATTITUDE)
         self._collect_attitude_events()
         if not self.project.mission_geometry.enabled:
-            if self.project.adcs.fidelity == AnalysisFidelity.PRELIMINARY_ADCS:
+            if self.project.adcs.fidelity != AnalysisFidelity.KINEMATICS_ONLY:
                 try:
                     self.legacy_adcs = analyze_adcs(
                         self.programmed,
@@ -144,7 +162,8 @@ class MissionPipeline:
         )
         self._collect_geometry_events()
         try:
-            self.feasibility = analyze_project_fmc(self.project, self.fmc)
+            with mission_adcs_context(self.fmc.final_geometry, self.project.sensor):
+                self.feasibility = analyze_project_fmc(self.project, self.fmc)
         except (ValueError, np.linalg.LinAlgError) as exc:
             return self._error("ADCS_SOLVE_FAILED", str(exc), MissionEventDomain.ADCS)
         self._collect_adcs_events()
@@ -178,6 +197,9 @@ class MissionPipeline:
         definition = self.project.orbit
         if definition.orbit_type == OrbitType.TLE:
             return SGP4Propagator(definition.tle)
+        if definition.orbit_type in (OrbitType.J2_SECULAR, OrbitType.J2_NUMERICAL):
+            mode = "secular" if definition.orbit_type == OrbitType.J2_SECULAR else "rk45"
+            return J2Propagator(definition.keplerian, mode)
         if definition.orbit_type == OrbitType.KEPLERIAN:
             return KeplerianPropagator(definition.keplerian)
         raise ValueError(f"Unsupported orbit type: {definition.orbit_type}")
@@ -256,7 +278,7 @@ class MissionPipeline:
             validation.extend(
                 ("canonical_timebase", "domain_shape_invariants", "geometry_validity_mask")
             )
-        return MissionSolution(
+        return MissionAnalysisSolution(
             self.revision_id,
             self.request_id,
             self.digest,
@@ -350,7 +372,7 @@ class MissionPipeline:
 
 
 def solve_mission(
-    project: Project, request_context: Optional[MissionRequestContext] = None
+    project: Project, request_context: MissionRequestContext | None = None
 ) -> MissionSolution:
     """Pure non-GUI entry point for one requested mission analysis."""
     return MissionPipeline(project, request_context).solve()

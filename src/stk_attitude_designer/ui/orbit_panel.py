@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -33,6 +33,7 @@ from ..domain.orbit import (
 )
 from ..domain.project import Project
 from ..geometry.wgs84 import WGS84_A
+from . import theme
 from .parameter_help import bind_parameter_help
 
 
@@ -91,6 +92,11 @@ class OrbitPanel(QGroupBox):
         source.addWidget(self.tle_radio)
         source.addWidget(self.keplerian_radio)
         root.addLayout(source)
+        propagator_row = QFormLayout()
+        self.propagator = QComboBox()
+        propagator_row.addRow("Propagator", self.propagator)
+        root.addLayout(propagator_row)
+        self.propagator.currentIndexChanged.connect(self._edited)
 
         self.preset = QComboBox()
         self.preset.addItems(list(ORBIT_PRESETS))
@@ -133,7 +139,7 @@ class OrbitPanel(QGroupBox):
             )
         ):
             name = QLabel(label)
-            name.setStyleSheet("color:#94a3b8;")
+            name.setStyleSheet(f"color:{theme.TEXT_SECONDARY};")
             value = QLabel("—")
             metadata_layout.addWidget(name, row, 0)
             metadata_layout.addWidget(value, row, 1)
@@ -202,6 +208,18 @@ class OrbitPanel(QGroupBox):
 
     def _source_changed(self, *_):
         tle = self.tle_radio.isChecked()
+        options = (("SGP4", "sgp4"),) if tle else (
+            ("Keplerian", "keplerian"),
+            ("J2 Secular", "j2_secular"),
+            ("J2 Numerical", "j2_numerical"),
+        )
+        previous = self.propagator.currentData()
+        self.propagator.blockSignals(True)
+        self.propagator.clear()
+        for label, value in options:
+            self.propagator.addItem(label, value)
+        self.propagator.setCurrentIndex(max(0, self.propagator.findData(previous)))
+        self.propagator.blockSignals(False)
         self.tle_form.setVisible(tle)
         self.keplerian_form.setVisible(not tle)
         self._edited()
@@ -209,14 +227,14 @@ class OrbitPanel(QGroupBox):
     def _edited(self, *_):
         valid, message = self.validate()
         self.tle_status.setText(message if self.tle_radio.isChecked() else "Keplerian inputs valid")
-        self.tle_status.setStyleSheet(f"color:{'#94a3b8' if valid else '#fca5a5'};")
+        self.tle_status.setStyleSheet(f"color:{theme.TEXT_SECONDARY if valid else theme.STATUS_ERROR};")
         self.valid_changed.emit(valid)
         self.changed.emit()
 
     def _validate_tle_action(self) -> None:
         valid, message = self.validate()
         self.tle_status.setText(message)
-        self.tle_status.setStyleSheet(f"color:{'#94a3b8' if valid else '#fca5a5'};")
+        self.tle_status.setStyleSheet(f"color:{theme.TEXT_SECONDARY if valid else theme.STATUS_ERROR};")
 
     def _load_tle_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -234,7 +252,7 @@ class OrbitPanel(QGroupBox):
             lines = lines[1:]
         if len(lines) < 2:
             self.tle_status.setText("File must contain TLE line 1 and line 2")
-            self.tle_status.setStyleSheet("color:#fca5a5;")
+            self.tle_status.setStyleSheet(f"color:{theme.STATUS_ERROR};")
             return
         self.tle_line1.setText(lines[0])
         self.tle_line2.setText(lines[1])
@@ -311,9 +329,12 @@ class OrbitPanel(QGroupBox):
             self.raan.setValue(element.raan_deg)
             self.arg_perigee.setValue(element.arg_perigee_deg)
             self.mean_anomaly.setValue(element.mean_anomaly_deg)
+        self._source_changed()
+        value = getattr(definition, "propagator_type", definition.orbit_type)
+        self.propagator.setCurrentIndex(max(0, self.propagator.findData(getattr(value, "value", value))))
+        self.propagator.setEnabled(hasattr(definition, "propagator_type") or hasattr(OrbitType, "J2_SECULAR"))
         for item in blockers:
             item.blockSignals(False)
-        self._source_changed()
 
     def apply(self, project: Project) -> None:
         valid, message = self.validate()
@@ -332,8 +353,11 @@ class OrbitPanel(QGroupBox):
                 ),
             )
         else:
+            orbit_type = OrbitType.KEPLERIAN
+            if hasattr(OrbitType, "J2_SECULAR") and not hasattr(OrbitDefinition, "propagator_type"):
+                orbit_type = OrbitType(self.propagator.currentData())
             project.orbit = OrbitDefinition(
-                OrbitType.KEPLERIAN,
+                orbit_type,
                 epoch,
                 keplerian=KeplerianOrbitDefinition(
                     self.semi_major_axis.value() * 1000.0,
@@ -344,3 +368,9 @@ class OrbitPanel(QGroupBox):
                     self.mean_anomaly.value(),
                 ),
             )
+        if hasattr(project.orbit, "propagator_type"):
+            value = self.propagator.currentData()
+            previous = project.orbit.propagator_type
+            if hasattr(previous, "value"):
+                value = type(previous)(value)
+            project.orbit = replace(project.orbit, propagator_type=value)

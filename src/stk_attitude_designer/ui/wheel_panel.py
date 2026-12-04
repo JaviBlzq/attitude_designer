@@ -1,8 +1,8 @@
 """Editable reaction-wheel table and documented configuration presets."""
 
+import typing
 from copy import deepcopy
 from dataclasses import replace
-import typing
 
 from PySide6.QtCore import QLocale, Qt, Signal
 from PySide6.QtWidgets import (
@@ -21,8 +21,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..adcs.wheel import ReactionWheel
 from ..adcs.allocation import wheel_configuration_metrics
+from ..adcs.wheel import ReactionWheel
 from ..adcs.wheel_config import (
     WheelGeometry,
     import_wheel_models,
@@ -30,6 +30,7 @@ from ..adcs.wheel_config import (
     pyramid_four_wheels,
     tetrahedral_four_wheels,
 )
+from . import theme
 from .parameter_help import ParameterHelpRegistry, bind_parameter_help, install_table_header_help
 
 
@@ -101,8 +102,8 @@ class WheelPanel(QWidget):
         # 1. Controllability Status Badge
         self.controllability_banner = QLabel("3-Axis Controllability: Checking...")
         self.controllability_banner.setStyleSheet(
-            "background-color: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 4px; "
-            "font-weight: 600; font-size: 11px; border: 1px solid #047857;"
+            f"background-color: {theme.VALID_SURFACE}; color: {theme.STATUS_VALID}; padding: 6px 10px; border-radius: 4px; "
+            f"font-weight: 600; font-size: 11px; border: 1px solid {theme.VALID_BORDER};"
         )
         layout.addWidget(self.controllability_banner)
 
@@ -127,8 +128,8 @@ class WheelPanel(QWidget):
             "Run Preliminary ADCS analysis to compute peak required torque, momentum, and speed sizing."
         )
         self.sizing_info.setStyleSheet(
-            "background-color: #0f172a; color: #e2e8f0; padding: 6px 10px; border-radius: 4px; "
-            "font-family: Consolas, monospace; font-size: 11px; border: 1px solid #1e293b;"
+            f"background-color: {theme.BG_DARK}; color: {theme.TEXT_PRIMARY}; padding: 6px 10px; border-radius: 4px; "
+            f"font-family: Consolas, monospace; font-size: 11px; border: 1px solid {theme.SURFACE_1};"
         )
         self.sizing_info.setWordWrap(True)
         sizing_layout.addWidget(self.sizing_info)
@@ -216,11 +217,11 @@ class WheelPanel(QWidget):
             enabled = [w for w in wheels if w.enabled]
             if not enabled or len(enabled) < 3:
                 self.controllability_banner.setText(
-                    f"⚠ 3-Axis Controllable: NO (Only {len(enabled)} enabled wheel{'s' if len(enabled) != 1 else ''} — minimum 3 required)"
+                    f"3-Axis Controllable: NO (Only {len(enabled)} enabled wheel{'s' if len(enabled) != 1 else ''} — minimum 3 required)"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #7f1d1d;"
+                    f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.ERROR_SURFACE};"
                 )
                 return
             rank = metrics["rank"]
@@ -230,32 +231,32 @@ class WheelPanel(QWidget):
                     f"✖ 3-Axis Controllable: NO (Rank {rank}/3 — Wheel axes are linearly dependent!)"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #7f1d1d;"
+                    f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.ERROR_SURFACE};"
                 )
             elif cond > 100:
                 self.controllability_banner.setText(
-                    f"⚠ Controllable: YES (Rank 3/3, {len(enabled)} wheels) — Poor Conditioning (Cond: {cond:.1f})"
+                    f"Controllable: YES (Rank 3/3, {len(enabled)} wheels) — Poor Conditioning (Cond: {cond:.1f})"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #422006; color: #fde047; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #713f12;"
+                    f"background-color: {theme.WARNING_SURFACE}; color: {theme.STATUS_WARNING}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.WARNING_SURFACE};"
                 )
             else:
                 self.controllability_banner.setText(
                     f"✔ 3-Axis Controllable: YES (Rank 3/3, {len(enabled)} wheels, Condition: {cond:.2f})"
                 )
                 self.controllability_banner.setStyleSheet(
-                    "background-color: #064e3b; color: #6ee7b7; padding: 6px 10px; border-radius: 4px; "
-                    "font-weight: 600; font-size: 11px; border: 1px solid #047857;"
+                    f"background-color: {theme.VALID_SURFACE}; color: {theme.STATUS_VALID}; padding: 6px 10px; border-radius: 4px; "
+                    f"font-weight: 600; font-size: 11px; border: 1px solid {theme.VALID_BORDER};"
                 )
         except (TypeError, ValueError, np.linalg.LinAlgError) as exc:
             self.authority_label.setText("Torque authority unavailable: invalid wheel axes")
             self.controllability_banner.setText(f"Invalid wheel configuration: {exc}")
             self.controllability_banner.setStyleSheet(
-                "background-color: #450a0a; color: #fca5a5; padding: 6px 10px; "
+                f"background-color: {theme.ERROR_SURFACE}; color: {theme.STATUS_ERROR}; padding: 6px 10px; "
                 "border-radius: 4px; font-weight: 600; font-size: 11px; "
-                "border: 1px solid #7f1d1d;"
+                f"border: 1px solid {theme.ERROR_SURFACE};"
             )
 
     def update_sizing_data(self, metrics: typing.Optional[dict]):

@@ -6,9 +6,18 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ..adcs.config import AdcsConfig
+if TYPE_CHECKING:
+    from ..adcs.config import AdcsConfig
+
+
+def _default_adcs():
+    from ..adcs.config import AdcsConfig
+
+    return AdcsConfig()
+
+
 from .fmc import FMCConfig
 from .limits import AttitudeLimits
 from .maneuvers import Maneuver, maneuver_from_dict
@@ -102,15 +111,13 @@ class Project:
     maneuvers: list[Maneuver] = field(default_factory=list)
     model_path: str = ""
     model_alignment_ypr_deg: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
-    adcs: AdcsConfig = field(default_factory=AdcsConfig)
+    adcs: AdcsConfig = field(default_factory=_default_adcs)
     program_mode: ProgramMode = ProgramMode.LEGACY_ABSOLUTE
     orbit: OrbitDefinition | None = None
     sensor: SensorDefinition | None = None
     fmc: FMCConfig | None = None
     mission_geometry: MissionGeometryConfig = field(default_factory=MissionGeometryConfig)
-    external_input_warnings: list[str] = field(
-        default_factory=list, repr=False, compare=False
-    )
+    external_input_warnings: list[str] = field(default_factory=list, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         cfg = asdict(self.config)
@@ -138,6 +145,8 @@ class Project:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Project:
+        from ..adcs.config import AdcsConfig
+
         migrated, source_version = migrate_project_dict(data)
         cfg_data = dict(migrated["config"])
         cfg_data["reference_frame"] = ReferenceFrame(cfg_data["reference_frame"])
@@ -146,29 +155,19 @@ class Project:
             limits=AttitudeLimits.from_dict(migrated.get("limits", {})),
             maneuvers=[maneuver_from_dict(item) for item in migrated.get("maneuvers", [])],
             model_path=migrated.get("model_path", ""),
-            model_alignment_ypr_deg=list(
-                migrated.get("model_alignment_ypr_deg", [0, 0, 0])
-            ),
+            model_alignment_ypr_deg=list(migrated.get("model_alignment_ypr_deg", [0, 0, 0])),
             adcs=AdcsConfig.from_dict(migrated.get("adcs")),
             program_mode=(
                 ProgramMode(migrated.get("program_mode", ProgramMode.SEQUENTIAL.value))
                 if source_version >= 4
                 else ProgramMode.LEGACY_ABSOLUTE
             ),
-            orbit=(
-                OrbitDefinition.from_dict(migrated["orbit"])
-                if migrated.get("orbit")
-                else None
-            ),
+            orbit=(OrbitDefinition.from_dict(migrated["orbit"]) if migrated.get("orbit") else None),
             sensor=(
-                SensorDefinition.from_dict(migrated["sensor"])
-                if migrated.get("sensor")
-                else None
+                SensorDefinition.from_dict(migrated["sensor"]) if migrated.get("sensor") else None
             ),
             fmc=FMCConfig.from_dict(migrated["fmc"]) if migrated.get("fmc") else None,
-            mission_geometry=MissionGeometryConfig.from_dict(
-                migrated.get("mission_geometry")
-            ),
+            mission_geometry=MissionGeometryConfig.from_dict(migrated.get("mission_geometry")),
         )
 
 

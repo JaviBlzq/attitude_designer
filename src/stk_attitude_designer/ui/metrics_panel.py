@@ -13,9 +13,11 @@ from ..domain.maneuvers import (
     ScanManeuver,
     SlewManeuver,
 )
+from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution
 from ..engine.timeline import scan_computed_period
 from ..profiles import BangCoastBangProfile, SCurveProfile
+from .analysis_overview import TIER_METRICS, tier_metrics
 from .theme import (
     STATUS_ERROR,
     STATUS_VALID,
@@ -71,6 +73,13 @@ class MetricsPanel(QWidget):
         self.s_form.addRow("Peak Body Accel |α|:", self.lbl_s_accels)
         self.s_form.addRow("Validation Status:", self.lbl_s_status)
 
+        self.tier_labels = {}
+        for name in TIER_METRICS:
+            value = self._val_label("—")
+            self.s_form.addRow(name, value)
+            self.s_form.setRowVisible(value, False)
+            self.tier_labels[name] = value
+
         layout.addWidget(self.maneuver_box)
         layout.addWidget(self.solution_box)
         layout.addStretch()
@@ -108,7 +117,7 @@ class MetricsPanel(QWidget):
                 self.lbl_m_rate.setText(f"{m.max_rate_deg_s:.3f} deg/s (Constant)")
                 self.lbl_m_accel.setText("Ideal velocity discontinuity (δ-impulse)")
                 self.lbl_m_phases.setText("Linear constant-speed sweep")
-                self.lbl_m_feasibility.setText("⚠ Ideal kinematic model (reversal jump)")
+                self.lbl_m_feasibility.setText("Ideal kinematic model (reversal jump)")
                 self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_WARNING}; font-weight: bold;")
             elif m.profile == ProfileKind.SINUSOIDAL:
                 peak_rate = span * np.pi / period if period > 0 else 0
@@ -116,7 +125,7 @@ class MetricsPanel(QWidget):
                 self.lbl_m_rate.setText(f"{peak_rate:.3f} deg/s (Harmonic peak)")
                 self.lbl_m_accel.setText(f"{peak_accel:.4f} deg/s² (Smooth harmonic)")
                 self.lbl_m_phases.setText("Harmonic cosine / sinusoid")
-                self.lbl_m_feasibility.setText("✓ Smooth continuous kinematics")
+                self.lbl_m_feasibility.setText("Smooth continuous kinematics")
                 self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
             elif m.profile == ProfileKind.S_CURVE:
                 sc = SCurveProfile(0, span, m.max_rate_deg_s, m.max_accel_deg_s2, m.max_jerk_deg_s3)
@@ -127,7 +136,7 @@ class MetricsPanel(QWidget):
                     f"Max ≤ {m.max_accel_deg_s2:.3f} deg/s² | Jerk ≤ {m.max_jerk_deg_s3:.3f}"
                 )
                 self.lbl_m_phases.setText(f"Jerk: {tj:.2f}s | Accel: {ta:.2f}s | Coast: {tv:.2f}s")
-                self.lbl_m_feasibility.setText("✓ 7-Phase Jerk-Limited Feasible")
+                self.lbl_m_feasibility.setText("7-Phase Jerk-Limited Feasible")
                 self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
             elif m.profile == ProfileKind.BCB:
                 bcb = BangCoastBangProfile(0, span, m.max_rate_deg_s, m.max_accel_deg_s2)
@@ -135,13 +144,13 @@ class MetricsPanel(QWidget):
                 self.lbl_m_rate.setText(f"Max ≤ {m.max_rate_deg_s:.3f} deg/s")
                 self.lbl_m_accel.setText(f"Max ≤ {m.max_accel_deg_s2:.3f} deg/s²")
                 self.lbl_m_phases.setText(f"Accel: {ta:.2f}s | Coast: {tc:.2f}s | Decel: {ta:.2f}s")
-                self.lbl_m_feasibility.setText("✓ Acceleration-Limited Feasible")
+                self.lbl_m_feasibility.setText("Acceleration-Limited Feasible")
                 self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
             else:
                 self.lbl_m_rate.setText(f"{m.max_rate_deg_s:.3f} deg/s")
                 self.lbl_m_accel.setText(f"{m.max_accel_deg_s2:.3f} deg/s²")
                 self.lbl_m_phases.setText("Multi-regime profile")
-                self.lbl_m_feasibility.setText("✓ Valid")
+                self.lbl_m_feasibility.setText("Valid")
                 self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
 
         elif isinstance(m, SlewManeuver):
@@ -156,7 +165,7 @@ class MetricsPanel(QWidget):
                 f"Max accel: {m.max_accel_deg_s2:.3f} deg/s² | Jerk: {m.max_jerk_deg_s3:.3f}"
             )
             self.lbl_m_phases.setText(f"{m.profile.value}")
-            self.lbl_m_feasibility.setText("✓ Kinematically constrained slew")
+            self.lbl_m_feasibility.setText("Kinematically constrained slew")
             self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
         else:
             self.lbl_m_range.setText("Station-keeping / Custom")
@@ -164,10 +173,16 @@ class MetricsPanel(QWidget):
             self.lbl_m_rate.setText("—")
             self.lbl_m_accel.setText("—")
             self.lbl_m_phases.setText("—")
-            self.lbl_m_feasibility.setText("✓ Active")
+            self.lbl_m_feasibility.setText("Active")
             self.lbl_m_feasibility.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")
 
-    def set_solution(self, s: typing.Optional[AttitudeSolution]) -> None:
+    def set_solution(self, s: AttitudeSolution | MissionSolution | None) -> None:
+        for name, value in tier_metrics(s).items():
+            label = self.tier_labels[name]
+            label.setText(value)
+            self.s_form.setRowVisible(label, value != "—")
+        if isinstance(s, MissionSolution):
+            s = s.programmed_attitude
         if s is None:
             self.lbl_s_span.setText("No solution")
             self.lbl_s_angles.setText("—")
@@ -197,11 +212,11 @@ class MetricsPanel(QWidget):
         self.lbl_s_accels.setText(f"{max_accel:.3f} deg/s² (|α| peak)")
 
         if s.has_errors:
-            self.lbl_s_status.setText("✕ Blocking Errors Present")
+            self.lbl_s_status.setText("Blocking Errors Present")
             self.lbl_s_status.setStyleSheet(f"color: {STATUS_ERROR}; font-weight: bold;")
         elif s.warnings:
-            self.lbl_s_status.setText(f"⚠ {len(s.warnings)} Warnings (Export Allowed)")
+            self.lbl_s_status.setText(f"{len(s.warnings)} Warnings (Export Allowed)")
             self.lbl_s_status.setStyleSheet(f"color: {STATUS_WARNING}; font-weight: bold;")
         else:
-            self.lbl_s_status.setText("✓ All Kinematic Constraints Met")
+            self.lbl_s_status.setText("All Kinematic Constraints Met")
             self.lbl_s_status.setStyleSheet(f"color: {STATUS_VALID}; font-weight: bold;")

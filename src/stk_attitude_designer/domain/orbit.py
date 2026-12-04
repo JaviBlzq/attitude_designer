@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional, Tuple
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,6 +15,8 @@ from ..geometry.wgs84 import WGS84_A
 
 class OrbitType(str, Enum):
     TLE = "tle"
+    J2_SECULAR = "j2_secular"
+    J2_NUMERICAL = "j2_numerical"
     KEPLERIAN = "keplerian"
 
 
@@ -45,7 +47,7 @@ class TLEOrbitDefinition:
 
     def __post_init__(self) -> None:
         if not isinstance(self.line1, str) or not isinstance(self.line2, str):
-            raise ValueError("TLE lines must be strings")
+            raise ValueError("TLE lines must be strings")  # noqa: TRY004 - public validation contract
         if not self.name.strip():
             raise ValueError("TLE satellite name cannot be empty")
 
@@ -107,14 +109,14 @@ class KeplerianOrbitDefinition:
 class OrbitDefinition:
     orbit_type: OrbitType
     epoch_utc: datetime
-    tle: Optional[TLEOrbitDefinition] = None
-    keplerian: Optional[KeplerianOrbitDefinition] = None
+    tle: TLEOrbitDefinition | None = None
+    keplerian: KeplerianOrbitDefinition | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "epoch_utc", require_utc(self.epoch_utc, "scenario epoch"))
         if self.orbit_type == OrbitType.TLE and self.tle is None:
             raise ValueError("TLE orbit requires a TLE definition")
-        if self.orbit_type == OrbitType.KEPLERIAN and self.keplerian is None:
+        if self.orbit_type != OrbitType.TLE and self.keplerian is None:
             raise ValueError("Keplerian orbit requires orbital elements")
 
     def to_dict(self) -> dict[str, Any]:
@@ -142,7 +144,7 @@ class OrbitDefinition:
         )
 
 
-def _readonly(array: NDArray[np.float64], shape: Tuple[int, ...], name: str) -> NDArray[np.float64]:
+def _readonly(array: NDArray[np.float64], shape: tuple[int, ...], name: str) -> NDArray[np.float64]:
     value = np.asarray(array, dtype=np.float64)
     if value.shape != shape or not np.all(np.isfinite(value)):
         raise ValueError(f"{name} must be finite with shape {shape}")
@@ -154,7 +156,7 @@ class OrbitStateSeries:
     """One common mission timebase with TEME, Earth-fixed and local-frame states."""
 
     time_s: NDArray[np.float64]
-    datetime_utc: Tuple[datetime, ...]
+    datetime_utc: tuple[datetime, ...]
     r_teme_m: NDArray[np.float64]
     v_teme_m_s: NDArray[np.float64]
     r_ecef_m: NDArray[np.float64]

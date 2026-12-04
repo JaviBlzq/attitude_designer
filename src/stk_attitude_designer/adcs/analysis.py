@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import logging
-import typing
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import numpy as np
 
 from ..domain.solution import AttitudeSolution, Severity
 from .allocation import PreparedWheelAllocation, allocate_wheel_torque
-from .config import AdcsConfig
-from .kinematics_input import AdcsKinematics
+from .config import AdcsConfig, AnalysisFidelity
 from .disturbance import disturbance_torque
+from .kinematics_input import AdcsKinematics
 from .payload import analyze_payload
 from .pointing import jitter_proxy, pointing_budget
 from .power import power_proxy
@@ -21,6 +22,19 @@ from .validation import actuator_events, limiting_constraint
 from .wheel_dynamics import integrate_wheel_states
 
 logger = logging.getLogger(__name__)
+
+
+_mission_context = ContextVar("mission_adcs_context", default=(None, None))
+
+
+@contextmanager
+def mission_adcs_context(geometry, sensor):
+    """Supply geometry through the existing FMC feasibility callback."""
+    token = _mission_context.set((geometry, sensor))
+    try:
+        yield
+    finally:
+        _mission_context.reset(token)
 
 
 def _duty(time: np.ndarray, mask: np.ndarray) -> float:
@@ -34,7 +48,7 @@ def _interval_duration(intervals: tuple[tuple[float, float], ...]) -> float:
 
 def _estimated_saturation_time(
     time: np.ndarray, momentum: np.ndarray, wheel_torque: np.ndarray, limits: np.ndarray
-) -> typing.Optional[float]:
+) -> float | None:
     estimates: list[float] = []
     elapsed = float(time[-1] - time[0])
     for j in range(momentum.shape[1]):
@@ -50,12 +64,15 @@ def _estimated_saturation_time(
 
 
 def analyze_adcs(
-    attitude: typing.Union[AttitudeSolution, AdcsKinematics],
+    attitude: AttitudeSolution | AdcsKinematics,
     config: AdcsConfig,
     boresight_axis: str = "+Z",
     *,
-    prepared_allocation: typing.Optional[PreparedWheelAllocation] = None,
-    prepared_off_nadir_deg: typing.Optional[np.ndarray] = None,
+    orbit_series=None,
+    mission_geometry=None,
+    sensor=None,
+    prepared_allocation: PreparedWheelAllocation | None = None,
+    prepared_off_nadir_deg: np.ndarray | None = None,
 ) -> AdcsSolution:
     """Consume an existing attitude result and add preliminary dynamics."""
     if isinstance(attitude, AdcsKinematics):
@@ -85,7 +102,67 @@ def analyze_adcs(
     body_torque = required_body_torque(
         inertia, attitude.body_rate_deg_s, attitude.body_accel_deg_s2
     )
+    geometry = mission_geometry
+    if geometry is None:
+        geometry, sensor = _mission_context.get()
+    environment = ()
+    solar = {}
+    keepout = None
     disturbance = disturbance_torque(attitude.time_s, config.disturbance)
+    orbit = geometry.orbit if geometry is not None else orbit_series
+    if orbit is not None:
+        from scipy.spatial.transform import Rotation
+
+        from ..environment.space_environment import SpaceEnvironmentModel
+        from ..geometry.keepout import evaluate_keepout_cones
+        from ..pointing.composer import body_to_teme_matrices
+        from .disturbance import compute_physics_disturbance_torques
+
+        if not np.array_equal(orbit.time_s, attitude.time_s):
+            raise ValueError("Orbit and attitude must use the same time grid")
+        if geometry is None and isinstance(attitude, AdcsKinematics):
+            raise ValueError("Mission geometry is required for rate-only attitude inputs")
+        body_to_vvlh = (
+            geometry.body_to_vvlh
+            if geometry is not None
+            else Rotation.from_quat(attitude.quaternion_stk).inv().as_matrix()
+        )
+        frames = body_to_teme_matrices(orbit, body_to_vvlh)
+        model = SpaceEnvironmentModel()
+        environment = tuple(
+            model.evaluate(*sample)
+            for sample in zip(orbit.datetime_utc, orbit.r_teme_m, orbit.v_teme_m_s, orbit.r_ecef_m)
+        )
+        sun = np.array([sample.sun_dir_eci for sample in environment])
+        solar = {
+            "sun_dir_body": np.einsum("nji,nj->ni", frames, sun),
+            "eclipse_fraction": [s.shadow_fraction for s in environment],
+            "solar_panel_area_m2": config.solar_panel_area_m2,
+            "solar_efficiency": config.solar_efficiency,
+            "initial_soc": config.initial_soc,
+            "battery_capacity_Wh": config.battery_capacity_Wh,
+        }
+        if sensor is not None and sensor.enabled:
+            keepout = evaluate_keepout_cones(
+                attitude.time_s,
+                sensor.r_sensor_to_body[:, 2],
+                {"sun": sun, "earth": -orbit.r_teme_m},
+                {"sun": 35.0, "earth": 0.0},
+                body_to_inertial=frames,
+                earth_angular_radius_deg=np.rad2deg(
+                    np.arcsin(np.clip(6378137.0 / np.linalg.norm(orbit.r_teme_m, axis=1), 0, 1))
+                ),
+            )
+        if config.disturbance.mode == "physics":
+            disturbance = np.array(
+                [
+                    compute_physics_disturbance_torques(
+                        config.disturbance, sample, r, frame.T, inertia
+                    )
+                    for sample, r, frame in zip(environment, orbit.r_teme_m, frames)
+                ]
+            )
+
     total_required = body_torque + disturbance
     wheel_torque, diagnostics = allocate_wheel_torque(
         total_required, config.wheels, prepared=prepared_allocation
@@ -93,6 +170,21 @@ def analyze_adcs(
     momentum, speed, desat_active, unload = integrate_wheel_states(
         attitude.time_s, wheel_torque, config.wheels, config.desaturation
     )
+
+    if environment and (
+        config.disturbance.mode == "physics" or config.fidelity == AnalysisFidelity.CLOSED_LOOP_AOCS
+    ):
+        wheel_axes = np.array([wheel.unit_axis for wheel in config.wheels])
+        body_torque = required_body_torque(
+            inertia, attitude.body_rate_deg_s, attitude.body_accel_deg_s2, momentum @ wheel_axes
+        )
+        total_required = body_torque + disturbance
+        wheel_torque, diagnostics = allocate_wheel_torque(
+            total_required, config.wheels, prepared=prepared_allocation
+        )
+        momentum, speed, desat_active, unload = integrate_wheel_states(
+            attitude.time_s, wheel_torque, config.wheels, config.desaturation
+        )
 
     torque_limits = np.asarray([wheel.effective_max_torque_Nm for wheel in config.wheels])
     momentum_limits = np.asarray([wheel.max_momentum_Nms for wheel in config.wheels])
@@ -115,7 +207,7 @@ def analyze_adcs(
         if config.payload.enabled
         else np.zeros(len(attitude.time_s), dtype=bool)
     )
-    power, energy_Wh = power_proxy(
+    power_result = power_proxy(
         attitude.time_s,
         speed,
         wheel_torque,
@@ -123,7 +215,65 @@ def analyze_adcs(
         payload.stable,
         payload_active,
         config.power,
+        **solar,
     )
+    if solar:
+        power, energy_Wh = power_result["total_power_W"], power_result["energy_Wh"]
+    else:
+        power, energy_Wh = power_result
+    closed_loop = None
+    if config.fidelity == AnalysisFidelity.CLOSED_LOOP_AOCS:
+        from scipy.spatial.transform import Rotation
+
+        from .closed_loop import (
+            ReactionWheelBankPlant,
+            ReferenceState,
+            TruthState,
+            run_closed_loop_simulation,
+        )
+
+        quaternions = (
+            Rotation.from_matrix(frames).as_quat()
+            if environment
+            else Rotation.from_quat(attitude.quaternion_stk).inv().as_quat()
+        )
+        references = []
+        for i, t in enumerate(attitude.time_s):
+            vectors = (
+                {
+                    "b_field_ref_T": environment[i].b_field_eci_T,
+                    "sun_dir_ref": sun[i],
+                    "nadir_dir_ref": -orbit.r_teme_m[i],
+                    "in_eclipse": environment[i].shadow_fraction > 0.5,
+                    "battery_soc": power_result["soc"][i],
+                }
+                if environment
+                else {}
+            )
+            references.append(
+                ReferenceState(
+                    t,
+                    quaternions[i],
+                    np.deg2rad(attitude.body_rate_deg_s[i]),
+                    np.deg2rad(attitude.body_accel_deg_s2[i]),
+                    external_torque_body_Nm=disturbance[i],
+                    **vectors,
+                )
+            )
+        initial = TruthState(
+            quaternions[0],
+            references[0].omega_target_body_rad_s,
+            momentum[0, [wheel.enabled for wheel in config.wheels]],
+            mode=config.closed_loop.initial_mode,
+        )
+        closed_loop = run_closed_loop_simulation(
+            attitude.time_s,
+            references,
+            initial,
+            config.closed_loop,
+            wheel_bank=ReactionWheelBankPlant.from_wheels(config.wheels),
+        )
+
     events, violations = actuator_events(
         attitude.time_s,
         wheel_torque,
@@ -318,6 +468,10 @@ def analyze_adcs(
         warnings,
         violations,
         summary,
+        environment,
+        power_result if solar else None,
+        keepout,
+        closed_loop,
     )
     result.validate_arrays()
     return result

@@ -23,6 +23,8 @@ from .._compat import compat_zip as zip
 from ..domain.limits import AttitudeLimits
 from ..domain.mission import MissionSolution
 from ..domain.solution import AttitudeSolution, EventType
+from . import theme
+from .analysis_overview import eclipse_samples, result_field, solution_field
 from .parameter_help import bind_parameter_help
 from .theme import (
     COLOR_DISCONTINUITY,
@@ -49,9 +51,9 @@ class PlotPanel(QWidget):
         self.canvases: list[FigureCanvasQTAgg] = []
         self.figures: list[Figure] = []
         self.axes: list[mpl.axes.Axes] = []
-        self.cursors: list[typing.Optional[mpl.lines.Line2D]] = [None] * 7
-        self._backgrounds: list[typing.Optional[object]] = [None] * 7
-        self._dirty_pages = set(range(7))
+        self.cursors: list[typing.Optional[mpl.lines.Line2D]] = []
+        self._backgrounds: list[typing.Optional[object]] = []
+        self._dirty_pages = set()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -125,6 +127,11 @@ class PlotPanel(QWidget):
             ("Ground Motion", "Nominal, Desired & Achieved Ground Speeds"),
             ("FMC", "Effective FMC Slowdown"),
             ("RW Torque", "Reaction Wheel Torque Demand"),
+            ("Battery SoC", "Battery state of charge"),
+            ("Solar / Load Power", "Solar generation and load"),
+            ("Pointing Error", "Closed-loop pointing error"),
+            ("AOCS Mode", "AOCS mode timeline"),
+            ("MTQ Dipole", "Magnetorquer dipole"),
         ]
 
         for page_index, (tab_name, _) in enumerate(pages_config):
@@ -142,6 +149,10 @@ class PlotPanel(QWidget):
             self.figures.append(fig)
             self.canvases.append(canvas)
             self.axes.append(ax)
+            self.cursors.append(None)
+            self._backgrounds.append(None)
+            if page_index >= 7:
+                self.tabs.setTabVisible(page_index, False)
             canvas.mpl_connect(
                 "draw_event", lambda _event, index=page_index: self._cache_background(index)
             )
@@ -177,6 +188,9 @@ class PlotPanel(QWidget):
             self.solution = solution
         self.limits = limits
         if self.solution is not None:
+            self._dirty_pages.update(range(len(self.axes)))
+            for index, (_, channels, _) in enumerate(self._tier_pages(), 7):
+                self.tabs.setTabVisible(index, bool(channels))
             self._redraw()
         else:
             self.clear_solution()
@@ -184,6 +198,8 @@ class PlotPanel(QWidget):
     def clear_solution(self) -> None:
         self.solution = None
         self.mission_solution = None
+        for index in range(7, len(self.axes)):
+            self.tabs.setTabVisible(index, False)
         for axis, canvas in zip(self.axes, self.canvases, strict=True):
             axis.clear()
             apply_plot_theme(canvas.figure, axis)
@@ -310,6 +326,39 @@ class PlotPanel(QWidget):
         datasets.append((torque, torque_labels, "mN·m", "Wheel Torque"))
         return datasets
 
+    def _tier_pages(self):
+        time = self.solution.time_s
+        source = self.mission_solution or self.solution
+        power = solution_field(source, "power_soc")
+        closed = solution_field(source, "closed_loop")
+        power_time = result_field(power, "time_s", time)
+        closed_time = result_field(closed, "time_s", time)
+        modes = result_field(closed, "mode_history", [])
+        mode_labels = list(dict.fromkeys(modes))
+        dipole = np.asarray(result_field(closed, "mtq_dipole_Am2", []))
+
+        def channels(result, definitions):
+            series = []
+            for key, label, factor in definitions:
+                value = result_field(result, key)
+                if value is not None and np.ndim(value) == 1 and np.size(value):
+                    series.append((label, np.asarray(value) * factor))
+            return series
+
+        return (
+            (power_time, channels(power, (("soc", "Battery SoC", 100),)), []),
+            (power_time, channels(power, (
+                ("solar_generation_W", "Solar generation", 1),
+                ("total_power_W", "Load", 1),
+            )), []),
+            (closed_time, channels(closed, (
+                ("ape_rad", "APE", 180 / np.pi),
+                ("ake_rad", "AKE", 180 / np.pi),
+            )), []),
+            (closed_time, [("Mode", [mode_labels.index(mode) for mode in modes])] if mode_labels else [], mode_labels),
+            (closed_time, list(zip(("X", "Y", "Z"), dipole.T)) if dipole.ndim == 2 and dipole.size else [], []),
+        )
+
     def _draw_page(self, page_index: int) -> None:
         if self.solution is None or page_index < 0 or page_index >= len(self.axes):
             return
@@ -317,17 +366,28 @@ class PlotPanel(QWidget):
         ax = self.axes[page_index]
         fig = self.figures[page_index]
         canvas = self.canvases[page_index]
-        signals, labels, unit, title_str = self._datasets()[page_index]
+        time = s.time_s
+        mode_labels = []
+        if page_index < 7:
+            signals, labels, unit, title_str = self._datasets()[page_index]
+        else:
+            time, channels, mode_labels = self._tier_pages()[page_index - 7]
+            labels, signals = zip(*channels) if channels else ((), ())
+            title_str, unit = (
+                ("Battery SoC", "%"), ("Power", "W"), ("Pointing error", "deg"),
+                ("AOCS mode", ""), ("MTQ dipole", "A·m²"),
+            )[page_index - 7]
         ax.clear()
         apply_plot_theme(fig, ax)
         lines_plotted = 0
-        colors = (COLOR_ROLL, COLOR_PITCH, COLOR_YAW, "#f8fafc", "#22d3ee", "#a78bfa")
+        colors = (COLOR_ROLL, COLOR_PITCH, COLOR_YAW, theme.TEXT_PRIMARY, theme.ACCENT_LIGHT, theme.COLOR_AUXILIARY)
         for index, (values, label) in enumerate(zip(signals, labels, strict=True)):
             color = colors[index % len(colors)]
-            if index >= 3 or self.axis_checks[index].isChecked():
+            if len(values) == len(time) and (page_index >= 7 or index >= 3 or self.axis_checks[index].isChecked()):
                 ax.plot(
-                    s.time_s,
+                    time,
                     values,
+                    drawstyle="steps-post" if mode_labels else "default",
                     label=label,
                     color=color,
                     linewidth=1.8 if index >= 3 else 1.5,
@@ -347,23 +407,35 @@ class PlotPanel(QWidget):
                 )
                 disc_label_used = True
             elif event.type == EventType.SCAN_REVERSAL:
-                ax.axvline(event.time_s, color="#a855f7", ls="--", lw=0.8, alpha=0.5)
+                ax.axvline(event.time_s, color=theme.COLOR_AUXILIARY, ls="--", lw=0.8, alpha=0.5)
             elif event.type in (EventType.MANEUVER_START, EventType.MANEUVER_END):
-                ax.axvline(event.time_s, color="#64748b", ls=":", lw=0.6, alpha=0.6)
+                ax.axvline(event.time_s, color=theme.TEXT_MUTED, ls=":", lw=0.6, alpha=0.6)
 
+        if mode_labels:
+            ax.set_yticks(range(len(mode_labels)), labels=mode_labels)
+        if page_index in (7, 8):
+            environment = solution_field(self.mission_solution or s, "environment_series")
+            eclipse = np.asarray(eclipse_samples(environment))
+            eclipse_time = result_field(environment, "time_s", s.time_s)
+            if eclipse.ndim == 1 and eclipse.size and eclipse.size == len(eclipse_time):
+                ax.fill_between(
+                    eclipse_time, 0, np.clip(eclipse, 0, 1),
+                    transform=ax.get_xaxis_transform(), step="post",
+                    color=theme.TEXT_MUTED, alpha=0.25, label="Eclipse",
+                )
         self._draw_limit(ax, page_index)
-        ax.set_ylabel(f"{title_str} [{unit}]", color=TEXT_PRIMARY, fontsize=9, fontweight="bold")
+        ax.set_ylabel(f"{title_str} [{unit}]" if unit else title_str, color=TEXT_PRIMARY, fontsize=9, fontweight="bold")
         ax.set_xlabel("Time [s]", color=TEXT_SECONDARY, fontsize=9)
         if lines_plotted > 0:
             legend = ax.legend(
                 loc="upper right", ncol=min(lines_plotted + 1, 4), fontsize=8, framealpha=0.7
             )
             legend.get_frame().set_facecolor(SURFACE_2)
-            legend.get_frame().set_edgecolor("#475569")
+            legend.get_frame().set_edgecolor(theme.SURFACE_3)
             for text in legend.get_texts():
                 text.set_color(TEXT_PRIMARY)
 
-        cursor = ax.axvline(self.current_time, color="#f8fafc", lw=1.2, alpha=0.9, animated=True)
+        cursor = ax.axvline(self.current_time, color=theme.TEXT_PRIMARY, lw=1.2, alpha=0.9, animated=True)
         self.cursors[page_index] = cursor
         self._backgrounds[page_index] = None
         self._dirty_pages.discard(page_index)

@@ -10,6 +10,52 @@ from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QLabel, QVBox
 
 from ..domain.mission import MissionSolution
 from ..domain.project import Project
+from . import theme
+
+TIER_METRICS = ("APE (95%)", "AKE RMS", "Min SoC", "Eclipse", "RCS propellant used")
+
+
+def solution_field(solution, name):
+    for source in (solution, getattr(solution, "adcs", None), getattr(solution, "programmed_attitude", None)):
+        value = getattr(source, name, None)
+        if value is not None:
+            return value
+    return None
+
+
+def result_field(result, name, default=None):
+    if isinstance(result, dict):
+        return result.get(name, default)
+    return getattr(result, name, default)
+
+
+def eclipse_samples(environment):
+    for key in ("eclipse_fraction", "shadow_fraction", "in_eclipse"):
+        values = result_field(environment, key)
+        if values is not None:
+            return values
+        if isinstance(environment, (list, tuple)) and environment and hasattr(environment[0], key):
+            return [getattr(sample, key) for sample in environment]
+    return []
+
+
+def tier_metrics(solution):
+    closed = solution_field(solution, "closed_loop")
+    power = solution_field(solution, "power_soc")
+    environment = solution_field(solution, "environment_series")
+    ape = np.asarray(result_field(closed, "ape_rad", []))
+    ake = np.asarray(result_field(closed, "ake_rad", []))
+    eclipse = np.asarray(eclipse_samples(environment))
+    eclipse = eclipse[np.isfinite(eclipse)]
+    soc = result_field(power, "minimum_soc")
+    fuel = result_field(closed, "rcs_propellant_used_kg")
+    return dict(zip(TIER_METRICS, (
+        f"{np.degrees(np.percentile(ape, 95)):.4f} deg" if ape.size else "—",
+        f"{np.degrees(np.sqrt(np.mean(ake ** 2))):.4f} deg" if ake.size else "—",
+        f"{soc:.1%}" if soc is not None else "—",
+        f"{eclipse.mean():.1%}" if eclipse.size else "—",
+        f"{fuel:.4g} kg" if fuel is not None else "—",
+    )))
 
 
 class AnalysisOverview(QWidget):
@@ -27,6 +73,7 @@ class AnalysisOverview(QWidget):
         "Peak body torque",
         "Worst RW utilization",
         "Limiting constraint",
+        *TIER_METRICS,
     )
 
     def __init__(self, parent=None):
@@ -47,7 +94,7 @@ class AnalysisOverview(QWidget):
         for key in self.STATUS_KEYS:
             column = QVBoxLayout()
             name = QLabel(key.upper())
-            name.setStyleSheet("color:#94a3b8; font-size:10px; font-weight:600;")
+            name.setStyleSheet(f"color:{theme.TEXT_SECONDARY}; font-size:10px; font-weight:600;")
             value = QLabel("N/A")
             value.setAlignment(Qt.AlignmentFlag.AlignCenter)
             value.setMinimumWidth(86)
@@ -64,23 +111,24 @@ class AnalysisOverview(QWidget):
         self.metric_labels: dict[str, QLabel] = {}
         for key in self.METRIC_KEYS:
             value = QLabel("—")
+            value.setStyleSheet("font-family: Consolas, monospace;")
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.metric_labels[key] = value
             metrics.addRow(key, value)
         root.addWidget(metrics_box)
         self.empty_label = QLabel("No mission solution. Configure the mission and run Calculate.")
-        self.empty_label.setStyleSheet("color:#94a3b8;")
+        self.empty_label.setStyleSheet(f"color:{theme.TEXT_SECONDARY};")
         root.addWidget(self.empty_label)
         root.addStretch()
 
     @staticmethod
     def _status(label: QLabel, text: str) -> None:
         palette = {
-            "PASS": ("#052e16", "#86efac", "#166534"),
-            "WARNING": ("#422006", "#fde68a", "#a16207"),
-            "FAIL": ("#450a0a", "#fca5a5", "#991b1b"),
-            "INVALID": ("#450a0a", "#fca5a5", "#991b1b"),
-            "N/A": ("#1e293b", "#94a3b8", "#475569"),
+            "PASS": (theme.VALID_SURFACE, theme.STATUS_VALID, theme.VALID_BORDER),
+            "WARNING": (theme.WARNING_SURFACE, theme.STATUS_WARNING, theme.WARNING_BORDER),
+            "FAIL": (theme.ERROR_SURFACE, theme.STATUS_ERROR, theme.ERROR_BORDER),
+            "INVALID": (theme.ERROR_SURFACE, theme.STATUS_ERROR, theme.ERROR_BORDER),
+            "N/A": (theme.SURFACE_1, theme.TEXT_SECONDARY, theme.SURFACE_3),
         }
         background, color, border = palette.get(text, palette["N/A"])
         label.setText(text)
@@ -104,6 +152,9 @@ class AnalysisOverview(QWidget):
             for label in self.metric_labels.values():
                 label.setText("—")
             return
+
+        for key, value in tier_metrics(solution).items():
+            self.metric_labels[key].setText(value)
 
         self._status(
             self.status_labels["Orbit"], "PASS" if solution.orbit is not None else "INVALID"

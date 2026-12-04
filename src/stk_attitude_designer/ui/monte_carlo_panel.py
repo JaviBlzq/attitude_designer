@@ -24,6 +24,7 @@ from ..adcs.monte_carlo import (
     MonteCarloConfig,
     MonteCarloResult,
 )
+from . import theme
 from .parameter_help import bind_parameter_help
 
 
@@ -87,7 +88,7 @@ class MonteCarloPanel(QWidget):
             ["Metric", "Mean", "Median", "Std", "P5", "P50", "P95"]
         )
         layout.addWidget(self.table)
-        self.figure = Figure(figsize=(6, 3), tight_layout=True)
+        self.figure = Figure(figsize=(6, 3), facecolor=theme.SURFACE_1, tight_layout=True)
         self.canvas = FigureCanvasQTAgg(self.figure)
         layout.addWidget(self.canvas)
         self.run_button.clicked.connect(lambda: self.run_requested.emit(self.configuration()))
@@ -134,8 +135,9 @@ class MonteCarloPanel(QWidget):
         metrics = list(result.metrics.items())[:4]
         for index, (name, values) in enumerate(metrics, 1):
             ax = self.figure.add_subplot(2, 2, index)
-            ax.hist(values[~__import__("numpy").isnan(values)], bins="auto", color="#38bdf8")
+            ax.hist(values[~__import__("numpy").isnan(values)], bins="auto", color=theme.ACCENT_LIGHT)
             ax.set_title(name.replace("_", " "), fontsize=8)
+            theme.apply_plot_theme(self.figure, ax)
             ax.tick_params(labelsize=7)
         self.canvas.draw_idle()
 
