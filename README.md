@@ -356,39 +356,35 @@ python -m mkdocs build --strict
 
 ---
 
----
-
-## v4 Capabilities (Implemented on `feature/v4-mission-geometry`)
+## v4 Capabilities (Implemented on `main`)
 
 - **Corporate CAE Desktop Interface**: Restrained charcoal & steel-blue engineering theme, 1 px structural dividers, tabular monospace telemetry, synchronized 2D WGS84 ground-track/footprint map, and 3D PyVista viewer.
-- **Orbit-Coupled Space Environment (`environment/`)**:
-  - Analytical Sun ephemeris, conical umbra/penumbra eclipse fraction, and orbital solar $\beta$-angle.
-  - WMM2025 geomagnetic field model (`B_eci`, `B_ecef`) and piecewise exponential atmosphere with $F_{10.7}$ correction.
-  - **J2 Orbit Propagation (`J2Propagator`)**: Secular J2 drift and optional RK45 numerical mode with aerodynamic drag.
-- **Physics-Based ADCS & Power (`adcs/`)**:
-  - **Physical Disturbance Torques**: Gravity Gradient, Aerodynamic, Solar Radiation Pressure (SRP), and Residual Magnetic Dipole ($\mathbf{m}_{\text{res}} \times \mathbf{B}$).
-  - **Wheel Physics**: Gyroscopic coupling ($\boldsymbol{\omega} \times A\mathbf{h}_w$), zero-crossing stiction band detection (`minimum_speed_rpm`), and sub-step desaturation integration.
-  - **Solar Generation & Battery SoC**: Solar array cosine efficiency, net bus power, battery State-of-Charge (SoC) / Depth-of-Discharge (DoD), and `BATTERY_SOC_LOW` alerts.
-  - **Keep-Out & Pointing Laws**: Vectorized Sun/Earth-limb/Moon exclusion cone checks (`evaluate_keepout_cones`), `GeodeticTargetPointingLaw`, and `SunPointingLaw`.
-- **Closed-Loop 6-DOF AOCS Simulator (`adcs/closed_loop/`)**:
-  - Fixed-step RK4 coupled body-wheel dynamics separating `ReferenceState`, `TruthState`, and `EstimatedState`.
-  - **Seeded Sensor Suite**: Star Tracker (anisotropic NEA, FIFO latency, Sun/Earth/rate blinding), Gyro/IMU (ARW, RRW, bias instability), Sun Sensor, and Magnetometer.
-  - **Attitude Determination**: `TRIAD` / `QUEST` initialization + 6-state **MEKF** (attitude error + gyro bias) with sensor-outage coasting.
-  - **Actuators & Control Laws**: Reaction Wheels (saturation + viscous/Coulomb friction), Magnetorquers ($\boldsymbol{\tau} = \mathbf{m}\times\mathbf{B}$), RCS Thrusters (MIB, $I_{\text{sp}}$, propellant depletion), *B-dot* detumbling, *Eigenaxis* slew, PID/LQR fine-pointing, and MTQ momentum unloading.
-  - **ECSS-E-ST-60-30C Mode State Machine**: `DETUMBLE` $\rightarrow$ `SAFE_SUN_ACQ` $\rightarrow$ `COARSE_NADIR` / `FINE_NADIR` / `TARGET_TRACK` / `MOMENTUM_UNLOAD` / `SAFE_FAULT` with dwell timers and FDIR guards.
+- **Tier P0 — Orbit-Coupled Space Environment & Physical Sizing (`environment/`, `orbit/`, `adcs/`)**:
+  - **Space Environment**: Analytical Sun ephemeris, conical umbra/penumbra eclipse fraction, orbital solar $\beta$-angle, WMM2025 geomagnetic field model (`B_eci`, `B_ecef`), and piecewise exponential atmosphere with $F_{10.7}$ correction.
+  - **J2 Orbit Propagation (`J2Propagator`)**: Secular J2 drift (RAAN, argument of perigee, mean anomaly) plus optional RK45 numerical propagation with aerodynamic drag.
+  - **Physical Disturbance Torques**: Gravity Gradient ($\frac{3\mu}{r^3}\hat{n}\times I\hat{n}$), Aerodynamic drag, Solar Radiation Pressure (SRP), and Residual Magnetic Dipole ($\mathbf{m}_{\text{res}} \times \mathbf{B}$).
+  - **Reaction Wheel Physics**: Gyroscopic wheel-body coupling ($\boldsymbol{\omega} \times A\mathbf{h}_w$), zero-crossing stiction band detection (`minimum_speed_rpm`), LP pure-axis torque authority, and sub-step desaturation integration.
+  - **Solar Generation & Battery SoC**: Solar array cosine efficiency, net bus power, battery State-of-Charge (SoC) / Depth-of-Discharge (DoD), and `BATTERY_SOC_LOW` (< 20%) alerts.
+  - **Keep-Out & Pointing Laws**: Vectorized Sun/Earth-limb/Moon exclusion cone checks (`evaluate_keepout_cones`), `GeodeticTargetPointingLaw` (lat/lon/alt target tracking), and `SunPointingLaw`.
+- **Tier P1 — Closed-Loop 6-DOF AOCS Simulator (`adcs/closed_loop/`)**:
+  - **Truth vs. Estimate vs. Reference Separation**: Fixed-step RK4 coupled body-wheel dynamics separating `ReferenceState`, `TruthState`, and `EstimatedState` (`AnalysisFidelity.CLOSED_LOOP_AOCS`).
+  - **Seeded Sensor Suite**: Star Tracker (anisotropic NEA, FIFO latency, Sun/Earth/rate blinding), Gyro/IMU (ARW, RRW, Gauss-Markov bias instability), Sun Sensor (FOV, eclipse dropout), and 3-axis Magnetometer.
+  - **Attitude Determination**: `TRIAD` / `QUEST` coarse initialization + 6-state **MEKF** (3-axis attitude error + gyro bias) with Joseph-form covariance updates and sensor-outage coasting.
+  - **Actuators & Control Laws**: Reaction Wheels (saturation + viscous/Coulomb friction), Magnetorquers ($\boldsymbol{\tau} = \mathbf{m}\times\mathbf{B}$), RCS Thrusters (MIB deadband, $I_{\text{sp}}$, propellant depletion), *B-dot* detumbling, *Eigenaxis* slew, PID/LQR fine-pointing, and MTQ momentum unloading.
+  - **ECSS-E-ST-60-30C Mode State Machine & FDIR**: Explicit transitions across `DETUMBLE` $\rightarrow$ `SAFE_SUN_ACQ` $\rightarrow$ `COARSE_NADIR` / `FINE_NADIR` / `TARGET_TRACK` / `MOMENTUM_UNLOAD` / `SAFE_FAULT` with dwell timers and fault-recovery guards.
 
 ---
 
-## Open-Source Vision & Ambitious Roadmap
+## What Senior Mission Analysts & AOCS Engineers Need — Open-Source Roadmap
 
-This project is committed to remaining **100% Open Source under the [MIT License](LICENSE)**, with the long-term goal of providing a complete, transparent, industry-grade alternative to proprietary mission-analysis and AOCS suites for Senior Mission Analysts, universities, and NewSpace teams.
+This project is committed to remaining **100% Open Source under the [MIT License](LICENSE)**, bridging the gap between expensive proprietary tools (Ansys STK + Solis, FreeFlyer, MATLAB/Simulink) and script-only astrodynamics libraries.
 
-| Horizon | Target Capabilities |
+| Horizon | Target Capabilities & Engineering Standards |
 | :--- | :--- |
 | **Tier P0 — Space Environment & Physical Sizing** *(Implemented)* | Orbit-coupled Sun/eclipse/$\beta$, WMM2025 geomagnetic field, atmosphere, J2 secular/RK45 propagator, GG/Aero/SRP/Magnetic disturbances, RW gyroscopic coupling & zero-crossing, solar power & battery SoC, keep-out cones, geodetic target & sun pointing. |
-| **Tier P1 — Closed-Loop 6-DOF AOCS** *(Implemented)* | 6-DOF RK4 plant, Star Tracker/IMU/Sun/Mag sensor suite, TRIAD/QUEST + 6-state MEKF, RW + MTQ ($\mathbf{m}\times\mathbf{B}$) + RCS actuators, B-dot/Eigenaxis/LQR controllers, ECSS mode state machine & FDIR. |
-| **Tier P2 — ECSS Pointing Budgets, Mission Ops & Trade-Space** *(Next)* | **ECSS-E-ST-60-10C Pointing Error Engineering** (time-domain APE, AKE, sliding-window RPE, PDE, MPE at 95%/99.7% + optical pixel smear/GSD coupling); **Ground Station Access & Link Budget** (AOS/LOS windows, elevation masks, Doppler, downlink volume vs. imaging buffer, AOI revisit & swath coverage); **Closed-Loop Monte Carlo & Multi-Objective Pareto Trade-Space** (parallel dispersion campaigns + Tornado/Spearman sensitivity + Agility vs. Mass/Power Pareto frontiers). |
-| **Tier P3 — High-Fidelity Dynamics, Precision Geodesy & HIL** *(Ambitious)* | **Flexible Appendages & RW Micro-Vibration Jitter PSD** coupled to LOS; **Propellant Slosh** models; **Precision Geodesy** (IERS EOP `finals2000A.data`, IAU-2006/2000A GCRF$\leftrightarrow$ITRF, DEM terrain elevation); **Full Standards Interoperability** (STK `.e` ephemeris, CCSDS OEM/AEM import/export, arbitrary-frame `.a` export); **CMG / VSCMG Actuators**; **SIL / HIL Real-Time Bridge** (UDP/Serial flight-software interface & C/Rust FSW code-gen); **Multi-Satellite Constellation & Formation-Flying** attitude coordination. |
+| **Tier P1 — Closed-Loop 6-DOF AOCS** *(Implemented)* | 6-DOF RK4 plant, Star Tracker/IMU/Sun/Mag sensor suite, TRIAD/QUEST + 6-state MEKF, RW + MTQ ($\mathbf{m}\times\mathbf{B}$) + RCS actuators, B-dot/Eigenaxis/LQR controllers, ECSS-E-ST-60-30C mode state machine & FDIR. |
+| **Tier P2 — ECSS Pointing Budgets, Mission Ops & Trade-Space** *(Next)* | **ECSS-E-ST-60-10C & ESSB-HB-E-003 Pointing Error Engineering**: time-domain separation of bias, drift, and jitter into APE, AKE, sliding-window RPE (exposure stability), PDE, and MPE at $2\sigma$/$3\sigma$ + optical **GSD & pixel smear** coupling; **Agile EO Multi-Target Tasking & Strip/Spot Scheduling**; **Ground Station Access & Link Budget** (AOS/LOS windows, elevation masks, Doppler, slant range, downlink data volume vs. onboard imaging buffer, AOI revisit & accumulated swath coverage); **Closed-Loop Monte Carlo & Multi-Objective Pareto Trade-Space** (parallel dispersion campaigns + Tornado/Spearman sensitivity + *Agility vs. Mass/Power* Pareto frontiers). |
+| **Tier P3 — High-Fidelity Dynamics, Precision Geodesy & HIL** *(Ambitious)* | **Flexible Appendages & RW Micro-Vibration Jitter PSD** (Craig-Bampton / modal solar-array dynamics & wheel harmonic imbalance coupled to LOS); **Propellant Slosh** mechanical analogs; **Precision Geodesy** (IERS EOP `finals2000A.data`, IAU-2006/2000A GCRF$\leftrightarrow$ITRF, DEM terrain elevation); **Full Standards Interoperability** (STK `.e` ephemeris, CCSDS OEM/AEM import/export, arbitrary-frame `.a` export); **CMG / VSCMG Actuators** for ultra-agile slews; **SIL / HIL Real-Time Bridge** (UDP/Serial flight-software interface & C/Rust FSW code-gen); **Multi-Satellite Constellation & Formation-Flying** attitude coordination. |
 
 ---
 
